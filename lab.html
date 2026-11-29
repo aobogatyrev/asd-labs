@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Лабораторна · АСД</title>
+<link rel="stylesheet" href="vendor/codemirror/codemirror.css">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<style>
+:root {
+  --bg: #f3f5f2; --panel: #ffffff; --ink: #1c2420; --muted: #5c6a63; --line: #d6ddd8;
+  --accent: #2f6b4f; --accent-ink: #ffffff; --accent-soft: #e3efe8;
+  --code-bg: #fbfcfa; --gutter: #eef2ef;
+  --ok: #2e7d4f; --ok-soft: #e2f2e8; --bad: #b3261e; --bad-soft: #fbe7e5; --warn: #8a5a00; --warn-soft: #fbf0d9;
+  --kw: #6b3fa0; --str: #a0522d; --num: #1f6f8b; --com: #7b8a83; --def: #1c2420; --type: #2f6b4f; --mark: #fff1a8;
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141a17; --panel: #1b231f; --ink: #e3ebe6; --muted: #9aaba2; --line: #2e3a34;
+  --accent: #6fbf94; --accent-ink: #0f1713; --accent-soft: #23362c;
+  --code-bg: #161d19; --gutter: #1d2621;
+  --ok: #7fd3a1; --ok-soft: #1f3529; --bad: #f2a199; --bad-soft: #3a2220; --warn: #e7c27a; --warn-soft: #3a301b;
+  --kw: #c7a2f2; --str: #e2a27a; --num: #7cc4dc; --com: #7d8f86; --def: #e3ebe6; --type: #8fd6ae; --mark: #4b4419;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141a17; --panel: #1b231f; --ink: #e3ebe6; --muted: #9aaba2; --line: #2e3a34;
+  --accent: #6fbf94; --accent-ink: #0f1713; --accent-soft: #23362c;
+  --code-bg: #161d19; --gutter: #1d2621;
+  --ok: #7fd3a1; --ok-soft: #1f3529; --bad: #f2a199; --bad-soft: #3a2220; --warn: #e7c27a; --warn-soft: #3a301b;
+  --kw: #c7a2f2; --str: #e2a27a; --num: #7cc4dc; --com: #7d8f86; --def: #e3ebe6; --type: #8fd6ae; --mark: #4b4419;
+  color-scheme: dark }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 40px; }
+.wrap { max-width: 1400px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+header.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.eyebrow { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+h1 { font-size: 26px; line-height: 1.2; margin: 2px 0 2px; font-weight: 600; text-wrap: balance; }
+.topic { color: var(--muted); margin: 0; }
+.status { font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); white-space: nowrap; }
+.status.ready { color: var(--ok); border-color: var(--ok); }
+.status.busy { color: var(--warn); border-color: var(--warn); }
+.status.err { color: var(--bad); border-color: var(--bad); }
+.grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 960px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.pane { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.filebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.fname { font-family: var(--mono); font-weight: 600; }
+.hint { color: var(--muted); font-size: 13px; }
+.filebar .sp { flex: 1; }
+.steps { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.chip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+.chip:hover { border-color: var(--accent); }
+.chip b { font-weight: 600; }
+.chip code { font-family: var(--mono); font-size: 12.5px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); flex: none; }
+.dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
+.edwrap { min-width: 0; }
+.CodeMirror { height: 560px; font-family: var(--mono); font-size: 13.5px; line-height: 1.55; background: var(--code-bg); color: var(--def); }
+@media (max-width: 960px) { .CodeMirror { height: 440px; } }
+.CodeMirror-gutters { background: var(--gutter); border-right: 1px solid var(--line); }
+.CodeMirror-linenumber { color: var(--muted); }
+.CodeMirror-cursor { border-left: 2px solid var(--ink); }
+.CodeMirror-selected, .CodeMirror-focused .CodeMirror-selected { background: var(--accent-soft); }
+.cm-s-default .cm-keyword { color: var(--kw); } .cm-s-default .cm-string { color: var(--str); } .cm-s-default .cm-number { color: var(--num); }
+.cm-s-default .cm-comment { color: var(--com); font-style: italic; } .cm-s-default .cm-type, .cm-s-default .cm-variable-3 { color: var(--type); }
+.cm-s-default .cm-def { color: var(--def); font-weight: 600; } .cm-s-default .cm-meta { color: var(--num); } .cm-s-default .cm-variable, .cm-s-default .cm-operator { color: var(--def); }
+.cm-s-default .cm-builtin { color: var(--kw); } .cm-s-default .cm-atom { color: var(--num); }
+.CodeMirror-matchingbracket { color: var(--accent) !important; font-weight: 600; }
+.errline { background: var(--bad-soft); }
+.todoline { background: var(--mark); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--line); }
+button.btn { font: inherit; font-size: 14px; border-radius: 8px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+button.btn:hover { border-color: var(--accent); }
+button.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.btn.danger { color: var(--bad); border-color: var(--bad); }
+button.btn:disabled { opacity: .55; cursor: wait; }
+button:focus-visible, .chip:focus-visible, .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 8px 10px 0; border-bottom: 1px solid var(--line); }
+.tab { font: inherit; font-size: 14px; background: none; border: none; border-bottom: 2px solid transparent; padding: 8px 10px; color: var(--muted); cursor: pointer; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+.panel { padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.card.ok { border-color: var(--ok); background: var(--ok-soft); }
+.card.bad { border-color: var(--bad); background: var(--bad-soft); }
+.card.warn { border-color: var(--warn); background: var(--warn-soft); }
+.card h3 { margin: 0 0 4px; font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.card h3 .tag { font-size: 12px; font-weight: 500; color: var(--muted); }
+.card ul { margin: 6px 0 0; padding-left: 18px; }
+.card li { margin: 2px 0; }
+.mono { font-family: var(--mono); font-size: 13px; }
+.lnk { background: none; border: none; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
+pre.out { margin: 0; padding: 10px 12px; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; word-break: break-word; max-height: 320px; overflow: auto; }
+.summary { font-size: 16px; font-weight: 600; }
+.summary.ok { color: var(--ok); } .summary.bad { color: var(--bad); }
+.tablewrap { overflow-x: auto; }
+table.bench { border-collapse: collapse; font-size: 13px; width: 100%; font-variant-numeric: tabular-nums; }
+table.bench th, table.bench td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.bench th:first-child, table.bench td:first-child { text-align: left; }
+table.bench th { color: var(--muted); font-weight: 500; }
+.series { font-weight: 600; margin: 6px 0 2px; font-family: var(--mono); font-size: 13px; }
+.muted { color: var(--muted); }
+.ro-files { display: flex; flex-wrap: wrap; gap: 6px; }
+.howto ol { margin: 0; padding-left: 20px; } .howto li { margin: 6px 0; }
+.howto code, .panel p code, .card code { font-family: var(--mono); font-size: 13px; background: var(--gutter); padding: 0 4px; border-radius: 4px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row label { font-size: 13px; color: var(--muted); }
+.row select { font: inherit; font-size: 13px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+svg.chart text { fill: var(--muted); font-size: 11px; font-family: var(--sans); }
+footer { color: var(--muted); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---- additions for the lab environment ---- */
+a { color: var(--accent); }
+.back { font-size: 13px; }
+.filetabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.ftab { font: inherit; font-family: var(--mono); font-size: 13px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+.ftab[aria-selected="true"] { color: var(--ink); border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.edslot > div { display: none; } .edslot > div.on { display: block; }
+.doc { line-height: 1.55; }
+.doc h2 { font-size: 18px; margin: 18px 0 6px; } .doc h2:first-of-type { margin-top: 4px; }
+.doc h3 { font-size: 15.5px; margin: 14px 0 4px; }
+.doc p, .doc li { margin: 6px 0; }
+.doc ul.tasks { padding-left: 18px; } .doc ul.tasks > li { margin: 10px 0; }
+.doc code { font-family: var(--mono); font-size: 12.5px; background: var(--gutter); padding: 0 4px; border-radius: 4px; }
+.doc .note { border: 1px solid var(--accent); background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+.doc details.fold { border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; margin: 10px 0; }
+.doc details.fold summary { cursor: pointer; font-weight: 600; }
+table.doc { border-collapse: collapse; font-size: 13px; width: 100%; }
+table.doc th, table.doc td { border: 1px solid var(--line); padding: 4px 6px; vertical-align: top; text-align: left; }
+.answer { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.answer label, .fld label { font-size: 12.5px; color: var(--accent); font-weight: 600; }
+textarea, input[type=text], input[type=number] { font: inherit; font-size: 14px; color: var(--ink); background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; }
+textarea:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+.fld { display: flex; flex-direction: column; gap: 4px; }
+.fgrid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
+@media (max-width: 640px) { .fgrid { grid-template-columns: 1fr; } }
+.check { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.check li::before { content: "○ "; color: var(--muted); } .check li.ok::before { content: "✓ "; color: var(--ok); } .check li.bad::before { content: "✗ "; color: var(--bad); }
+.hyp { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.radio { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; }
+h2.sec { font-size: 16px; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow"><a class="back" href="./">← усі лабораторні</a> · Алгоритми та структури даних · лабораторна робота <span id="labid"></span></div>
+      <h1 id="h1">Завантаження…</h1>
+      <p class="topic" id="topic"></p>
+    </div>
+    <span class="status busy" id="status" role="status">Компілятор C завантажується…</span>
+  </header>
+
+  <div class="grid">
+    <section class="pane edwrap" aria-label="Ваш код">
+      <div class="filebar">
+        <div class="filetabs" id="filetabs" role="tablist" aria-label="Ваші файли"></div>
+        <span class="hint">пишіть замість рядків <code class="mono">// ваш код</code></span>
+        <span class="sp"></span>
+        <button class="btn" id="copy" type="button">Копіювати файл</button>
+        <button class="btn" id="reset" type="button">Скинути до заготовки</button>
+      </div>
+      <nav class="steps" id="steps" aria-label="Кроки заняття"></nav>
+      <div class="edslot" id="editor"></div>
+      <div class="actions" id="actions"></div>
+    </section>
+
+    <section class="pane" aria-label="Завдання і результати">
+      <div class="tabs" role="tablist" id="tabs">
+        <button class="tab" role="tab" data-tab="task" aria-selected="true" type="button">Завдання</button>
+        <button class="tab" role="tab" data-tab="tests" aria-selected="false" type="button">Тести</button>
+        <button class="tab" role="tab" data-tab="bench" aria-selected="false" type="button">Стенд</button>
+        <button class="tab" role="tab" data-tab="ex" aria-selected="false" type="button">Свій приклад</button>
+        <button class="tab" role="tab" data-tab="files" aria-selected="false" type="button">Готові файли</button>
+        <button class="tab" role="tab" data-tab="report" aria-selected="false" type="button">Звіт</button>
+      </div>
+      <div class="panel doc" data-panel="task" id="p-task"></div>
+      <div class="panel" data-panel="tests" id="p-tests" hidden></div>
+      <div class="panel" data-panel="bench" id="p-bench" hidden></div>
+      <div class="panel" data-panel="ex" id="p-ex" hidden></div>
+      <div class="panel" data-panel="files" id="p-files" hidden></div>
+      <div class="panel" data-panel="report" id="p-report" hidden></div>
+    </section>
+  </div>
+  <footer>Лабораторне середовище АСД, версія 0.1. Код компілюється і виконується у вашому браузері компілятором xcc (WebAssembly, MIT); на сервер нічого не надсилається. Код і відповіді зберігаються лише в цьому браузері — щоб перенести роботу на інший комп'ютер, сформуйте звіт: його можна завантажити назад кнопкою «Відновити зі звіту».</footer>
+</div>
+
+<script src="vendor/codemirror/codemirror.js"></script>
+<script src="vendor/codemirror/clike.js"></script>
+<script src="vendor/codemirror/matchbrackets.js"></script>
+<script src="vendor/katex/katex.min.js"></script>
+<script>
+// ======================================================================== compiler core
+// Ядро компілятора: одна функція і для Web Worker (xcc/worker.mjs генерується з цього тексту), і для основного потоку.
+async function xccHandle(data, post, st) {
+  const { base, cells, id } = data;
+  try {
+    if (!st.M) {
+      const repl = await import(base + "xcc/js/repl.mjs");
+      const headers = (await import(base + "xcc/build/headers.mjs")).default;
+      const runtimeMap = (await import(base + "xcc/build/runtime-map.mjs")).default;
+      const comp = async (u) => { const r = await fetch(base + u); if (!r.ok) throw new Error(u + ": HTTP " + r.status); return WebAssembly.compile(await r.arrayBuffer()); };
+      const [cc, rt] = await Promise.all([comp("xcc/build/cc.wasm"), comp("xcc/build/runtime.wasm")]);
+      st.M = { CRepl: repl.CRepl, headers, runtimeMap, cc, rt };
+    }
+    const M = st.M;
+    if (!cells) { post({ id, type: "ready" }); return; }
+    const repl = await M.CRepl.create({ ccModule: M.cc, runtimeModule: M.rt, runtimeMap: M.runtimeMap, headers: M.headers,
+      stdout: (t) => post({ id, type: "out", t }), stderr: (t) => post({ id, type: "err", t }), stdin: () => null });
+    for (let i = 0; i < cells.length; i++) {
+      const r = await repl.run(cells[i]);
+      if (r.status !== "ok") { post({ id, type: "done", status: r.status, cell: i }); return; }
+    }
+    post({ id, type: "done", status: "ok" });
+  } catch (err) { post({ id, type: "done", status: "fatal", msg: String(err && err.message || err) }); }
+}
+// __END_XCC__
+const WORKER_SRC = "const st = {};\n" + xccHandle.toString() + "\nself.onmessage = (e) => xccHandle(e.data, (m) => postMessage(m), st);\n";
+const BASE = new URL(".", location.href).href;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+let worker = null, runId = 0, mode = 0, inline = null;
+const MODES = ["file", "blob", "main"];
+function newWorker() {
+  if (worker) worker.terminate();
+  worker = null;
+  if (MODES[mode] === "file") worker = new Worker(BASE + "xcc/worker.mjs", { type: "module" });
+  else if (MODES[mode] === "blob") worker = new Worker(URL.createObjectURL(new Blob([WORKER_SRC], { type: "text/javascript" })), { type: "module" });
+  else if (!inline) inline = { st: {} };
+}
+function run(cells, timeoutMs, onOut) {
+  return new Promise((resolve) => {
+    const id = ++runId; let out = "", err = "", t = null;
+    const onMsg = (m) => {
+      if (m.id !== id) return;
+      if (m.type === "out") { out += m.t; onOut && onOut(out); }
+      else if (m.type === "err") err += m.t;
+      else { clearTimeout(t); resolve({ status: m.type === "ready" ? "ok" : m.status, cell: m.cell, msg: m.msg, out, err }); }
+    };
+    if (MODES[mode] === "main") { xccHandle({ base: BASE, cells, id }, onMsg, inline.st); return; }
+    t = setTimeout(() => { newWorker(); resolve({ status: "timeout", out, err }); }, timeoutMs);
+    worker.onmessage = (e) => onMsg(e.data);
+    worker.onerror = (e) => { clearTimeout(t); e.preventDefault && e.preventDefault(); resolve({ status: "fatal", worker: true, msg: (e.message || "worker error"), out, err }); };
+    try { worker.postMessage({ base: BASE, cells, id }); } catch (x) { clearTimeout(t); resolve({ status: "fatal", worker: true, msg: String(x), out, err }); }
+  });
+}
+function setStatus(text, cls) { const s = $("status"); s.textContent = text; s.className = "status " + cls; }
+let ready = false;
+function setBusy(b) { document.querySelectorAll("button[data-run]").forEach((x) => x.disabled = b || !ready); }
+async function startCompiler() {
+  const fails = [];
+  for (mode = 0; mode < MODES.length; mode++) {
+    let r;
+    try { newWorker(); r = await run(null, 60000); } catch (x) { r = { status: "fatal", worker: true, msg: String(x && x.message || x) }; }
+    if (r.status === "ok") {
+      ready = true;
+      setStatus(MODES[mode] === "main" ? "Компілятор C готовий (без захисту від нескінченного циклу)" : "Компілятор C готовий", "ready");
+      setBusy(false); return;
+    }
+    fails.push(MODES[mode] + ": " + (r.msg || r.status));
+    if (!r.worker) break;
+  }
+  setStatus("Компілятор не завантажився: " + fails.join(" · "), "err");
+}
+
+// ======================================================================== lab data and storage
+let DATA = null, KEY = "";
+function load(k, d) { try { const v = localStorage.getItem(KEY + k); return v === null ? d : v; } catch (e) { return d; } }
+function save(k, v) { try { localStorage.setItem(KEY + k, v); } catch (e) {} }
+function loadJ(k, d) { try { return JSON.parse(load(k, "")) || d; } catch (e) { return d; } }
+function saveJ(k, v) { save(k, JSON.stringify(v)); }
+let RES = { tests: {}, benches: {} }, HIST = [];
+function logRun(kind, id, summary) { HIST.push({ t: new Date().toISOString(), kind, id, summary }); if (HIST.length > 400) HIST = HIST.slice(-400); saveJ(":hist", HIST); }
+
+// hash of the student's files: lets the report say whether results belong to the submitted code
+function fnv(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ("0000000" + h.toString(16)).slice(-8); }
+const codeOf = (name) => eds[name].getValue();
+const codeHash = (names) => fnv(names.map((n) => n + "\n" + codeOf(n)).join("\n\u0000"));
+
+// ======================================================================== editors
+const eds = {}; let active = null;
+const cmOpts = { mode: "text/x-csrc", lineNumbers: true, indentUnit: 4, tabSize: 4, indentWithTabs: false, matchBrackets: true,
+  extraKeys: { Tab: (cm) => cm.replaceSelection("    ") } };
+function markTodos(ed) { for (let i = 0; i < ed.lineCount(); i++) { if (/^\s*\/\/\s*ваш код/.test(ed.getLine(i))) ed.addLineClass(i, "background", "todoline"); else ed.removeLineClass(i, "background", "todoline"); } }
+function showFile(name) {
+  active = name;
+  document.querySelectorAll(".ftab").forEach((b) => b.setAttribute("aria-selected", b.dataset.f === name ? "true" : "false"));
+  document.querySelectorAll("#editor > div").forEach((d) => d.classList.toggle("on", d.dataset.f === name));
+  eds[name].refresh();
+}
+function fnLine(ed, name) {
+  const re = new RegExp("^[\\w\\s\\*]*\\b" + name + "\\s*\\(");
+  for (let i = 0; i < ed.lineCount(); i++) if (re.test(ed.getLine(i))) return i;
+  return -1;
+}
+function jump(file, line) { showFile(file); const ed = eds[file]; ed.focus(); ed.setCursor({ line, ch: 0 }); ed.scrollIntoView({ line: Math.max(0, line - 3), ch: 0 }, 120); }
+function jumpFn(fn) { for (const f of DATA.files) { const l = fnLine(eds[f.name], fn); if (l >= 0) return jump(f.name, l); } }
+let errMarks = [];
+function clearErrMarks() { errMarks.forEach(([f, l]) => eds[f] && eds[f].removeLineClass(l, "background", "errline")); errMarks = []; }
+function markErr(f, l) { if (!eds[f]) return; eds[f].addLineClass(l, "background", "errline"); errMarks.push([f, l]); }
+
+// ======================================================================== steps
+const stepState = {};
+function renderSteps() {
+  $("steps").innerHTML = DATA.steps.map((s, i) => `<button class="chip" type="button" data-i="${i}" title="${esc(s.check)}"><span class="dot ${stepState[s.fn] || ""}"></span><span><b>${esc(s.label)}</b> · <code>${esc(s.fn)}</code> · задача ${esc(s.task)}</span></button>`).join("");
+  $("steps").querySelectorAll(".chip").forEach((b) => b.onclick = () => jumpFn(DATA.steps[+b.dataset.i].fn));
+}
+
+// ======================================================================== tabs
+function showTab(name) {
+  document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", t.dataset.tab === name ? "true" : "false"));
+  document.querySelectorAll(".panel").forEach((p) => p.hidden = p.dataset.panel !== name);
+  if (name === "files" && roEd) setTimeout(() => roEd.refresh(), 0);
+  if (name === "ex" && exEd) setTimeout(() => exEd.refresh(), 0);
+  if (name === "report") renderChecklist();
+}
+
+// ======================================================================== program assembly and diagnostics
+function program(target) {
+  return target.pre + target.files.map((n) => `\n#line 1 "${n}"\n` + codeOf(n).replace(/^[ \t]*#include\b.*$/gm, "") + "\n").join("");
+}
+const UA = [
+  [/NULL pointer dereference/, "звертання за нульовим вказівником (NULL)"],
+  [/array index out of bounds/, "вихід за межі масиву"],
+  [/division by zero|integer divide by zero/i, "ділення на нуль"],
+  [/call stack|stack overflow|too much recursion/i, "переповнення стека — найімовірніше, нескінченна рекурсія"],
+  [/memory access out of bounds/i, "звертання за межі пам'яті (індекс або вказівник поза масивом)"],
+  [/unreachable/i, "аварійне завершення програми"],
+];
+function explainRuntime(msg) { for (const [re, t] of UA) if (re.test(msg)) return t; return null; }
+function parseDiag(err) {
+  const items = []; const lines = err.split("\n");
+  for (let i = 0; i < lines.length; i++) { const m = lines[i].match(/^([\w.\[\]]+)\((\d+)\):\s*(.*)$/); if (m) items.push({ file: m[1], line: +m[2], msg: m[3], src: (lines[i + 1] || "").trimEnd() }); }
+  return items;
+}
+function diagCard(err, title) {
+  const items = parseDiag(err);
+  if (!items.length) return `<div class="card bad"><h3>${esc(title)}</h3><pre class="out">${esc(err.trim())}</pre></div>`;
+  clearErrMarks();
+  const li = items.slice(0, 12).map((d) => {
+    const mine = !!eds[d.file];
+    if (mine) markErr(d.file, d.line - 1);
+    const where = mine ? `<button class="lnk" type="button" data-f="${esc(d.file)}" data-line="${d.line - 1}">${esc(d.file)}, рядок ${d.line}</button>` : `${esc(d.file)}, рядок ${d.line}`;
+    return `<li>${where}: <span class="mono">${esc(d.msg)}</span>${d.src ? `<br><span class="mono muted">${esc(d.src.trim())}</span>` : ""}</li>`;
+  }).join("");
+  const other = items.some((d) => !eds[d.file]);
+  return `<div class="card bad"><h3>${esc(title)}</h3><ul>${li}</ul>${other ? `<p class="muted">Помилка в готовому файлі зазвичай означає, що у вашому файлі змінено сигнатуру функції або не закрито дужку.</p>` : ""}</div>`;
+}
+function wireLinks(root) { root.querySelectorAll(".lnk[data-line]").forEach((b) => b.onclick = () => jump(b.dataset.f, +b.dataset.line)); root.querySelectorAll(".lnk[data-fn]").forEach((b) => b.onclick = () => jumpFn(b.dataset.fn)); }
+function failCard(r, what) {
+  if (r.status === "timeout") return `<div class="card bad"><h3>${esc(what)} працює надто довго і зупинено</h3><p>Найімовірніше, нескінченний цикл: перевірте умову і крок циклу (наприклад, <code>i++</code> замість <code>i--</code>).</p></div>`;
+  if (r.status === "fatal") return `<div class="card bad"><h3>Внутрішня помилка середовища</h3><pre class="out">${esc(r.msg || "")}</pre></div>`;
+  if (r.status === "error") return diagCard(r.err, r.cell === 0 ? "Програма не компілюється" : (what === "Приклад" ? "Помилка в прикладі" : "Ваш код компілюється, але не збігається з тестами або стендом"));
+  if (r.status === "exception") {
+    const ua = explainRuntime(r.err); const m = r.err.match(/\(([\w.]+), line (\d+)\)/);
+    let where = "";
+    if (m && eds[m[1]]) { where = ` у <button class="lnk" type="button" data-f="${esc(m[1])}" data-line="${+m[2] - 1}">${esc(m[1])}, рядок ${m[2]}</button>`; clearErrMarks(); markErr(m[1], +m[2] - 1); }
+    else if (m) where = ` у ${esc(m[1])}, рядок ${m[2]}`;
+    return `<div class="card bad"><h3>Програма аварійно завершилася${where}</h3>${ua ? `<p>${esc(ua)}.</p>` : ""}<pre class="out">${esc(r.err.trim())}</pre></div>`;
+  }
+  return "";
+}
+
+// ======================================================================== tests
+function parseTests(out, parser) {
+  const groups = [];
+  if (parser === "extra") {
+    const fails = (out.match(/^\s+FAIL:\s*(.*)$/gm) || []).map((l) => l.replace(/^\s+FAIL:\s*/, ""));
+    const by = {};
+    for (const f of fails) { const k = (f.match(/^(\d+\.\d+)/) || [, "extra"])[1]; (by[k] = by[k] || []).push(f); }
+    const ok = /ALL TESTS PASSED/.test(out);
+    if (ok) groups.push({ name: "extra", ok: true, fails: [] });
+    for (const k in by) groups.push({ name: "задача " + k, ok: false, fails: by[k] });
+    return groups;
+  }
+  if (parser === "groups") {
+    let pending = [];
+    for (const line of out.split("\n")) {
+      const f = line.match(/^\s+FAIL:\s*(.*)$/); if (f) { pending.push(f[1]); continue; }
+      const g = line.match(/^([\w ]+):\s*(ok|див\..*)$/);
+      if (g) { groups.push({ name: g[1].trim(), ok: g[2] === "ok", fails: pending, step: DATA.steps.find((s) => s.group === g[1].trim()) }); pending = []; }
+    }
+    return groups;
+  }
+  const by = {};
+  const get = (name) => by[name] || (by[name] = { name, ok: null, skip: false, fails: [], step: DATA.steps.find((s) => s.suite === name) });
+  const prefixOwner = Object.assign({}, DATA.ready_prefix); for (const s of DATA.steps) if (s.prefix) prefixOwner[s.prefix] = s.suite;
+  for (const line of out.split("\n")) {
+    let m = line.match(/^(\w+)\s+(ok|FAILED|SKIP)\b/);
+    if (m) { const g = get(m[1]); g.ok = m[2] === "ok"; g.skip = m[2] === "SKIP"; continue; }
+    m = line.match(/^\s+FAIL\s+(\w+) on (.*)$/);
+    if (m) { get(m[1]).fails.push("неправильний порядок на " + m[2].replace(": got", ": отримано")); continue; }
+    m = line.match(/^\s+FAIL:\s*(\S+)\s+(.*)$/);
+    if (m) { const owner = prefixOwner[m[1]] || m[1]; get(owner).fails.push(m[1] + " " + m[2]); }
+  }
+  for (const k in by) { const g = by[k]; if (g.fails.length) g.ok = false; if (g.ok === null) g.ok = !g.fails.length; groups.push(g); }
+  return groups;
+}
+async function runTests(target, quiet) {
+  setBusy(true); if (!quiet) showTab("tests");
+  const P = $("p-tests"); if (!quiet) P.innerHTML = `<p class="muted">Збираємо і запускаємо: ${esc(target.make)}…</p>`;
+  const hash = codeHash(target.files);
+  const r = await run([program(target), target.test, target.call], 20000);
+  setBusy(false);
+  const groups = parseTests(r.out, target.parser);
+  if (target.id === "test") for (const s of DATA.steps) if (!s.bench) { const g = groups.find((x) => x.step === s); stepState[s.fn] = g ? (g.skip ? "" : g.ok ? "ok" : "bad") : (r.status === "error" ? "" : stepState[s.fn] || ""); }
+  renderSteps();
+  const real = groups.filter((g) => !g.skip);
+  const failed = real.filter((g) => !g.ok).length;
+  const res = { t: new Date().toISOString(), hash, status: r.status, total: real.length, failed,
+    groups: groups.map((g) => ({ name: g.name, ok: g.ok, skip: !!g.skip, fails: g.fails.slice(0, 20) })), out: r.out.slice(0, 20000), err: (r.err || "").slice(0, 4000) };
+  RES.tests[target.id] = res; saveJ(":res", RES);
+  logRun("test", target.id, r.status === "ok" ? `${real.length - failed}/${real.length}` : r.status);
+  if (quiet) return res;
+  let html = "";
+  if (r.status === "ok") html += `<p class="summary ${failed ? "bad" : "ok"}">${esc(target.make)}: ${failed ? `не пройдено ${failed} з ${real.length}` : "усі тести пройдено"}</p>`;
+  html += failCard(r, "Тест");
+  for (const g of groups) {
+    const step = g.step;
+    const tag = step ? `${step.label} · задача ${step.task}` : (DATA.ready[g.name] || "");
+    const go = step ? ` <button class="lnk" type="button" data-fn="${esc(step.fn)}">до функції</button>` : "";
+    if (g.skip) { html += `<div class="card"><h3>– <span class="mono">${esc(g.name)}</span> <span class="tag">${esc(tag)} · порожня, тести пропущено</span>${go}</h3></div>`; continue; }
+    const shown = g.fails.slice(0, 8), more = g.fails.length - shown.length;
+    html += `<div class="card ${g.ok ? "ok" : "bad"}"><h3>${g.ok ? "✓" : "✗"} <span class="mono">${esc(g.name)}</span> <span class="tag">${esc(tag)}</span>${go}</h3>${shown.length ? `<ul>${shown.map((f) => `<li>${esc(f)}</li>`).join("")}${more > 0 ? `<li class="muted">і ще ${more}</li>` : ""}</ul>` : ""}</div>`;
+  }
+  if (r.out.trim()) html += `<details><summary class="muted">Повний вивід ${esc(target.make)}</summary><pre class="out">${esc(r.out)}</pre></details>`;
+  P.innerHTML = html; wireLinks(P);
+  return res;
+}
+
+// ======================================================================== bench
+function fmt(x, d) { return x.toLocaleString("uk-UA", { minimumFractionDigits: d, maximumFractionDigits: d }); }
+const PAL = ["#2f6b4f", "#1f6f8b", "#6b3fa0", "#a0522d", "#8a5a00", "#b3261e"];
+function parseCsv(out) {
+  const series = [];
+  for (const l of out.trim().split("\n")) {
+    if (!l || l.startsWith("algo,") || l.split(",").length < 7) continue;
+    const [algo, input, nn, ms, cmp, moves, allocs] = l.split(",");
+    const key = algo + ", " + input; let s = series.find((x) => x.key === key);
+    if (!s) series.push(s = { key, algo, input, rows: [] });
+    s.rows.push({ n: +nn, ms: +ms, cmp: +cmp, moves: +moves, allocs: +allocs });
+  }
+  return series;
+}
+// log-log chart; field = "ms" or "cmp"; plain colours so the same SVG works inside the downloaded report
+function chart(series, field, title) {
+  const W = 520, H = 230, L = 50, R = 12, T = 10, Bm = 30;
+  const pts = series.flatMap((s) => s.rows.filter((r) => r[field] > 0).map((r) => [Math.log10(r.n), Math.log10(r[field])]));
+  if (pts.length < 2) return "";
+  const x0 = Math.floor(Math.min(...pts.map((p) => p[0]))), x1 = Math.ceil(Math.max(...pts.map((p) => p[0])));
+  const y0 = Math.floor(Math.min(...pts.map((p) => p[1]))), y1 = Math.ceil(Math.max(...pts.map((p) => p[1])));
+  const X = (v) => L + (v - x0) / (x1 - x0 || 1) * (W - L - R), Y = (v) => H - Bm - (v - y0) / (y1 - y0 || 1) * (H - T - Bm);
+  const sup = (v) => "10" + String(v).replace(/-/g, "⁻").replace(/\d/g, (d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d]);
+  let g = "";
+  for (let v = x0; v <= x1; v++) g += `<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H - Bm}" stroke="#d6ddd8"/><text x="${X(v)}" y="${H - Bm + 16}" text-anchor="middle">${sup(v)}</text>`;
+  for (let v = y0; v <= y1; v++) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#d6ddd8"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${sup(v)}</text>`;
+  series.forEach((s, i) => {
+    const p = s.rows.filter((r) => r[field] > 0).map((r) => [X(Math.log10(r.n)), Y(Math.log10(r[field]))]);
+    if (!p.length) return; const c = PAL[i % PAL.length];
+    g += `<polyline fill="none" stroke="${c}" stroke-width="2" points="${p.map((q) => q.join(",")).join(" ")}"/>` + p.map((q) => `<circle cx="${q[0]}" cy="${q[1]}" r="3" fill="${c}"/>`).join("");
+  });
+  const legend = series.map((s, i) => `<span style="color:${PAL[i % PAL.length]}">●</span> ${esc(s.key)}`).join(" &nbsp; ");
+  return `<figure class="fig"><figcaption>${esc(title)}</figcaption><svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(title)}" style="font: 11px sans-serif; fill: #5c6a63">${g}</svg><div class="legend">${legend}</div></figure>`;
+}
+function seriesTables(series) {
+  return series.map((s) => `<div class="series">${esc(s.key)}</div><div class="tablewrap"><table class="bench"><thead><tr><th>n</th><th>ms</th><th>t(2n)/t(n)</th><th>cmp</th><th>cmp(2n)/cmp(n)</th><th>moves</th></tr></thead><tbody>` +
+    s.rows.map((x, i) => { const p = s.rows[i - 1]; return `<tr><td>${x.n.toLocaleString("uk-UA")}</td><td>${fmt(x.ms, 2)}</td><td>${p && p.ms > 0 ? fmt(x.ms / p.ms, 2) : "—"}</td><td>${x.cmp.toLocaleString("uk-UA")}</td><td>${p && p.cmp > 0 ? fmt(x.cmp / p.cmp, 2) : "—"}</td><td>${x.moves.toLocaleString("uk-UA")}</td></tr>`; }).join("") + `</tbody></table></div>`).join("");
+}
+function benchView(b, res) {
+  if (!b.csv) return `<pre class="out">${esc(res.out.trim())}</pre>`;
+  const series = parseCsv(res.out);
+  const inputs = [...new Set(series.map((s) => s.input))];
+  let html = "";
+  for (const inp of inputs) {
+    const ss = series.filter((s) => s.input === inp);
+    const label = inputs.length > 1 ? ` · вхід ${inp}` : "";
+    html += chart(ss, "ms", "Час, мс, від n (log-log)" + label) + chart(ss, "cmp", "Порівняння cmp від n (log-log)" + label) + seriesTables(ss);
+  }
+  return html + `<details><summary class="muted">CSV, як у results.csv</summary><pre class="out">${esc(res.out.trim())}</pre></details>`;
+}
+const benchById = (id) => DATA.benches.find((b) => b.id === id);
+function benchNote() {
+  const b = benchById($("bmode").value), n = +$("nmax").value, r = +$("reps").value;
+  $("bench-note").textContent = b.note.replace(/\{nmax\}/g, n).replace(/\{reps\}/g, r).replace(/\{big\}/g, (n * 100).toLocaleString("uk-UA"));
+}
+function benchControls() {
+  const b = benchById($("bmode").value);
+  $("nmax").innerHTML = b.nmax.map((v) => `<option${v === b.nmax_default ? " selected" : ""}>${v}</option>`).join("");
+  $("reps").innerHTML = [1, 3, 5].map((v) => `<option${v === b.reps ? " selected" : ""}>${v}</option>`).join("");
+  benchNote(); showBenchResult();
+}
+function showBenchResult() {
+  const b = benchById($("bmode").value), res = RES.benches[b.id];
+  const stale = res && res.hash !== codeHash(b.files);
+  $("bench-out").innerHTML = res ? `<p class="muted">Останній запуск: ${new Date(res.t).toLocaleString("uk-UA")}, NMAX=${res.nmax}, REPS=${res.reps}${stale ? " · <b>код змінено після запуску — запустіть стенд ще раз</b>" : ""}</p>` + benchView(b, res) : `<p class="muted">Стенд ще не запускався.</p>`;
+}
+async function runBench() {
+  const b = benchById($("bmode").value), n = +$("nmax").value, reps = +$("reps").value;
+  setBusy(true); showTab("bench"); const O = $("bench-out");
+  O.innerHTML = `<p class="muted">Стенд працює (кілька секунд)…</p><pre class="out" id="bench-live"></pre>`;
+  const hash = codeHash(b.files);
+  const r = await run([program(b), b.main, b.call.replace("{nmax}", n).replace("{reps}", reps)], 240000, (out) => { const l = $("bench-live"); if (l) l.textContent = out; });
+  setBusy(false);
+  const fc = failCard(r, "Стенд");
+  const lines = r.out.trim().split("\n").filter((l) => l && !l.startsWith("algo,"));
+  logRun("bench", b.id, r.status === "ok" ? `${lines.length} рядків, NMAX=${n}` : r.status);
+  if (r.status === "ok" && lines.length) {
+    RES.benches[b.id] = { t: new Date().toISOString(), hash, nmax: n, reps, out: r.out.slice(0, 40000) }; saveJ(":res", RES);
+    const bs = DATA.steps.find((x) => x.bench); if (bs && b.id === "bench0") stepState[bs.fn] = "ok"; renderSteps();
+  }
+  const skipped = (r.err.match(/^skip (\w+)/gm) || []).map((x) => x.slice(5));
+  let html = fc;
+  if (r.status === "ok" && skipped.length) html += `<div class="card warn"><h3>Стенд пропустив порожні функції</h3><p>${skipped.map((x) => `<code>${esc(x)}</code>`).join(", ")}</p></div>`;
+  if (r.status === "ok" && !lines.length) html += `<div class="card warn"><h3>Стенд не надрукував жодного рядка</h3><p>Функція стенда ще порожня або не викликає <code>printf</code>.</p></div>`;
+  O.innerHTML = html; wireLinks(O);
+  if (r.status === "ok" && lines.length) { const box = document.createElement("div"); O.appendChild(box); box.innerHTML = `<p class="summary ok">Стенд відпрацював: ${lines.length} рядків</p>` + benchView(b, RES.benches[b.id]); }
+}
+
+// ======================================================================== example and read-only files
+let exEd = null, roEd = null;
+async function runExample() {
+  setBusy(true); showTab("ex"); const O = $("ex-out"); O.hidden = false; O.textContent = "Виконується…";
+  const t = DATA.tests[DATA.tests.length - 1];      // the widest target: all student files
+  const r = await run([program(t), exEd.getValue()], 20000, (out) => O.textContent = out);
+  setBusy(false);
+  const old = $("ex-diag"); if (old) old.remove();
+  if (r.status === "ok") { O.textContent = r.out || "(програма нічого не надрукувала — додайте printf)"; return; }
+  O.hidden = true;
+  const box = document.createElement("div"); box.id = "ex-diag"; box.innerHTML = failCard(r, "Приклад"); wireLinks(box); $("p-ex").appendChild(box);
+}
+
+// ======================================================================== report form
+const texPlain = (s) => s.replace(/\$([^$]+)\$/g, (_, t) => t.replace(/\\(le|leq)\b/g, "≤").replace(/\\(ge|geq)\b/g, "≥").replace(/\\approx/g, "≈").replace(/\\cdot/g, "·").replace(/\\ldots|\\dots/g, "…")
+  .replace(/\\lceil/g, "⌈").replace(/\\rceil/g, "⌉").replace(/\\lfloor/g, "⌊").replace(/\\rfloor/g, "⌋").replace(/\\log/g, "log").replace(/\\,/g, " ").replace(/\\[a-zA-Z]+/g, "").replace(/[{}]/g, "")).replace(/`([^`]+)`/g, "$1").replace(/\*\*/g, "");
+function field(k) { return load(k, ""); }
+function bindInput(el, k) { el.value = load(k, el.value || ""); el.addEventListener("input", () => save(k, el.value)); }
+function renderReportForm() {
+  const H = DATA.hypotheses.map((h) => `<div class="hyp"><div><b>${esc(h.id)}.</b> ${esc(texPlain(h.text))}</div>
+    <div class="radio">${["підтверджена", "спростована", "не перевірена"].map((v) => `<label><input type="radio" name="hyp-${h.id}" value="${v}"> ${v}</label>`).join("")}</div>
+    <textarea rows="2" data-k=":hypw:${h.id}" placeholder="Чим саме: рядок таблиці, коефіцієнт подвоєння"></textarea></div>`).join("");
+  const V = DATA.variants.length ? `<p class="muted">Варіант визначається номером у списку: ${DATA.variants.map((v) => `NN mod 3 = ${v.mod} — ${esc(texPlain(v.text))}`).join("; ")}.</p>` : "";
+  $("p-report").innerHTML = `
+  <p class="muted">Звіт — один файл, який ви завантажуєте в завдання Classroom. Він збирається автоматично: перед формуванням середовище ще раз запускає тести, а таблиці й графіки бере з останніх запусків стенда. Вам лишається заповнити поля нижче і відповіді у вкладці «Завдання».</p>
+  <h2 class="sec">1. Хто виконав</h2>
+  <div class="fgrid"><div class="fld"><label for="st-name">Прізвище та ім'я</label><input type="text" id="st-name" data-k=":st:name"></div>
+  <div class="fld"><label for="st-group">Група</label><input type="text" id="st-group" data-k=":st:group" placeholder="ПМ-21"></div>
+  <div class="fld"><label for="st-num">Номер у списку</label><input type="number" id="st-num" data-k=":st:num" min="1" max="60"></div></div>
+  <h2 class="sec">2. Що готово</h2><ul class="check" id="checklist"></ul>
+  <h2 class="sec">3. Висновок щодо гіпотез</h2>${H}
+  <h2 class="sec">4. Індивідуальний варіант (умова оцінки «відмінно»)</h2>${V}<p class="muted" id="myvariant"></p>
+  <textarea rows="4" data-k=":variant" placeholder="Якщо виконували: постановка, що зроблено, що виміряно, висновок. Код варіанта — у ваших файлах з коментарем /* варіант NN */"></textarea>
+  <h2 class="sec">5. Що не вдалося і питання до викладача</h2>
+  <textarea rows="3" data-k=":fail" placeholder="Чесно: це не знижує бал, а економить час на захисті"></textarea>
+  <h2 class="sec">6. Використання ШІ</h2>
+  <p class="muted">Для лабораторних курсу — рівень 2: ШІ можна використовувати допоміжно (пояснити помилку, розібрати приклад), але код і відповіді мають бути вашими. Якщо користувалися — коротко задекларуйте.</p>
+  <div class="radio"><label><input type="radio" name="ai" value="no"> ШІ не використовував(ла)</label><label><input type="radio" name="ai" value="yes"> Використовував(ла) ШІ</label></div>
+  <textarea rows="3" data-k=":ai:text" id="ai-text" placeholder="Який інструмент, для чого саме, як ви перевірили результат"></textarea>
+  <h2 class="sec">7. Сформувати звіт</h2>
+  <label class="radio"><input type="checkbox" id="honest"> Я виконав(ла) цю роботу самостійно і можу пояснити кожен рядок свого коду та кожне число у звіті.</label>
+  <div class="row"><button class="btn primary" id="make-report" type="button" data-run>Сформувати і завантажити звіт</button>
+  <label class="btn" for="restore" style="cursor:pointer">Відновити зі звіту</label><input type="file" id="restore" accept=".html,text/html" hidden></div>
+  <div id="report-msg"></div>`;
+  $("p-report").querySelectorAll("[data-k]").forEach((el) => bindInput(el, el.dataset.k));
+  for (const h of DATA.hypotheses) { const v = field(":hyp:" + h.id); document.querySelectorAll(`input[name="hyp-${h.id}"]`).forEach((r) => { r.checked = r.value === v; r.onchange = () => save(":hyp:" + h.id, r.value); }); }
+  const ai = field(":ai:mode"); document.querySelectorAll('input[name="ai"]').forEach((r) => { r.checked = r.value === ai; r.onchange = () => save(":ai:mode", r.value); });
+  const num = $("st-num"); const sv = () => { const n = +num.value; const v = DATA.variants.find((x) => n > 0 && x.mod === n % 3); $("myvariant").innerHTML = v ? `Ваш варіант: <b>${esc(texPlain(v.text))}</b>` : ""; }; num.addEventListener("input", sv); sv();
+  $("make-report").onclick = makeReport;
+  $("restore").onchange = restoreFromReport;
+}
+function answersState() { return DATA.questions.map((q) => ({ id: q.id, text: q.text, section: q.section, optional: !!q.optional, answer: field(":ans:" + q.id) })); }
+function renderChecklist() {
+  if (!$("checklist")) return;
+  const items = [];
+  for (const t of DATA.tests) {
+    const r = RES.tests[t.id];
+    const stale = r && r.hash !== codeHash(t.files);
+    items.push(!r ? ["", `${t.make}: ще не запускали`] : [r.failed || r.status !== "ok" ? "bad" : "ok", `${t.make}: ${r.status === "ok" ? `${r.total - r.failed} з ${r.total} груп тестів` : "не компілюється / помилка"}${stale ? " (код змінено — тести перезапустяться під час формування звіту)" : ""}`]);
+  }
+  for (const b of DATA.benches) { const r = RES.benches[b.id]; if (r) items.push([r.hash === codeHash(b.files) ? "ok" : "bad", `${b.label}: NMAX=${r.nmax}${r.hash === codeHash(b.files) ? "" : " — код змінено після запуску, запустіть ще раз"}`]); }
+  if (!RES.benches.bench0) items.push(["", `${DATA.benches[0].label}: стенд ще не запускали`]);
+  const A = answersState().filter((a) => !a.optional), filled = A.filter((a) => a.answer.trim().length >= 20).length;
+  items.push([filled === A.length ? "ok" : "", `відповіді на обов'язкові задачі: ${filled} з ${A.length} (вкладка «Завдання»)`]);
+  const hy = DATA.hypotheses.filter((h) => field(":hyp:" + h.id)).length;
+  items.push([hy === DATA.hypotheses.length ? "ok" : "", `висновки щодо гіпотез: ${hy} з ${DATA.hypotheses.length}`]);
+  $("checklist").innerHTML = items.map(([c, t]) => `<li class="${c}">${esc(t)}</li>`).join("");
+}
+
+// ======================================================================== the report file
+const REPORT_CSS = `body{font:15px/1.5 "IBM Plex Sans","Segoe UI",system-ui,sans-serif;color:#1c2420;background:#fff;max-width:900px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:26px 0 8px;border-bottom:1px solid #d6ddd8;padding-bottom:4px}h3{font-size:15px;margin:14px 0 4px}
+.meta{color:#5c6a63}table{border-collapse:collapse;font-size:13px;margin:6px 0}th,td{border:1px solid #d6ddd8;padding:3px 8px;text-align:right;font-variant-numeric:tabular-nums}th:first-child,td:first-child{text-align:left}
+pre{background:#fbfcfa;border:1px solid #d6ddd8;border-radius:6px;padding:8px 10px;font:12.5px/1.45 "JetBrains Mono",Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.ok{color:#2e7d4f}.bad{color:#b3261e}.q{color:#5c6a63;font-size:14px}.a{white-space:pre-wrap;border-left:3px solid #2f6b4f;padding:2px 10px;margin:4px 0 12px}
+.empty{color:#b3261e;font-style:italic}figure{margin:8px 0}figcaption{font-size:13px;color:#5c6a63}.legend{font-size:12.5px}.series{font-weight:600;margin-top:8px;font-family:monospace}
+.warn{background:#fbf0d9;border:1px solid #8a5a00;border-radius:6px;padding:6px 10px}@media print{h2{break-after:avoid}pre{break-inside:avoid}}`;
+async function makeReport() {
+  const msg = $("report-msg");
+  const name = field(":st:name").trim(), group = field(":st:group").trim();
+  if (!name || !group) { msg.innerHTML = `<div class="card bad"><h3>Заповніть прізвище, ім'я і групу</h3></div>`; return; }
+  if (!field(":ai:mode")) { msg.innerHTML = `<div class="card bad"><h3>Позначте, чи використовували ви ШІ (розділ 6)</h3></div>`; return; }
+  if (!$("honest").checked) { msg.innerHTML = `<div class="card bad"><h3>Підтвердіть, що виконали роботу самостійно</h3></div>`; return; }
+  msg.innerHTML = `<p class="muted">Запускаємо тести для фінальної версії коду…</p>`;
+  for (const t of DATA.tests) await runTests(t, true);
+  renderChecklist();
+  const now = new Date();
+  const files = DATA.files.map((f) => ({ name: f.name, code: codeOf(f.name), changed: codeOf(f.name) !== f.stub }));
+  const A = answersState();
+  const hyps = DATA.hypotheses.map((h) => ({ id: h.id, text: h.text, verdict: field(":hyp:" + h.id), why: field(":hypw:" + h.id) }));
+  const benches = DATA.benches.filter((b) => RES.benches[b.id]).map((b) => ({ id: b.id, label: b.label, csv: b.csv, current: RES.benches[b.id].hash === codeHash(b.files), ...RES.benches[b.id] }));
+  const tests = DATA.tests.map((t) => ({ id: t.id, make: t.make, ...RES.tests[t.id] }));
+  const J = { format: "asd-lab-report", version: 1, env: DATA.env, lab: DATA.lab, title: DATA.title,
+    student: { name, group, num: field(":st:num") }, created: now.toISOString(), ua: navigator.userAgent, compiler: "xcc-wasm 0.1.0 (" + MODES[mode] + ")",
+    files, hash: codeHash(DATA.files.map((f) => f.name)), tests, benches, answers: A, hypotheses: hyps,
+    variant: field(":variant"), fail: field(":fail"), ai: { mode: field(":ai:mode"), text: field(":ai:text") }, example: exEd ? exEd.getValue() : "", history: HIST };
+  const E = (s) => esc(s || "");
+  const ans = (s) => s && s.trim() ? `<div class="a">${E(s)}</div>` : `<div class="a empty">немає відповіді</div>`;
+  let h = `<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ЛР ${E(DATA.lab)} · ${E(name)}</title><style>${REPORT_CSS}</style></head><body>`;
+  h += `<h1>Лабораторна робота ${E(DATA.lab)} — ${E(DATA.title)}</h1><p class="meta">${E(name)} · група ${E(group)} · № у списку ${E(field(":st:num")) || "—"} · ${now.toLocaleString("uk-UA")}<br>Звіт сформовано в лабораторному середовищі АСД ${E(DATA.env)} (компілятор xcc у браузері). Відбиток коду: <code>${J.hash}</code></p>`;
+  h += `<h2>1. Тести</h2>`;
+  for (const t of tests) {
+    if (!t.t) { h += `<p><b>${E(t.make)}</b>: не запускались</p>`; continue; }
+    h += `<p><b>${E(t.make)}</b>: ${t.status === "ok" ? (t.failed ? `<span class="bad">не пройдено ${t.failed} з ${t.total}</span>` : `<span class="ok">усі ${t.total} груп тестів пройдено</span>`) : `<span class="bad">${t.status === "error" ? "не компілюється" : E(t.status)}</span>`}</p><ul>` +
+      t.groups.filter((g) => !g.skip).map((g) => `<li class="${g.ok ? "ok" : "bad"}">${g.ok ? "✓" : "✗"} ${E(g.name)}${g.fails.length ? ": " + E(g.fails.slice(0, 4).join("; ")) : ""}</li>`).join("") + `</ul>`;
+  }
+  h += `<h2>2. Вимірювання</h2>`;
+  if (!benches.length) h += `<p class="empty">Стенд не запускався.</p>`;
+  for (const b of benches) {
+    h += `<h3>${E(b.label)} · NMAX=${b.nmax}, REPS=${b.reps} · ${new Date(b.t).toLocaleString("uk-UA")}</h3>` + (b.current ? "" : `<p class="warn">Код змінено після цього запуску стенда.</p>`);
+    h += benchView(benchById(b.id), b).replace(/<details>[\s\S]*<\/details>/, "") + `<details><summary>CSV</summary><pre>${E(b.out.trim())}</pre></details>`;
+  }
+  h += `<h2>3. Відповіді на задачі</h2>`;
+  for (const a of A) { if (a.optional && !a.answer.trim()) continue; h += `<p class="q"><b>${E(a.id)}.</b> ${E(texPlain(a.text))}</p>${ans(a.answer)}`; }
+  h += `<h2>4. Висновок щодо гіпотез</h2>`;
+  for (const x of hyps) h += `<p class="q"><b>${E(x.id)}.</b> ${E(texPlain(x.text))}</p><div class="a">${x.verdict ? `<b>${E(x.verdict)}.</b> ` : `<span class="empty">не позначено. </span>`}${E(x.why)}</div>`;
+  h += `<h2>5. Індивідуальний варіант</h2>${J.variant.trim() ? ans(J.variant) : "<p>Не виконувався.</p>"}`;
+  h += `<h2>6. Що не вдалося і питання до викладача</h2>${J.fail.trim() ? ans(J.fail) : "<p>—</p>"}`;
+  h += `<h2>7. Декларація щодо використання ШІ</h2><p>${J.ai.mode === "yes" ? "Під час виконання роботи використовувався ШІ: " + E(J.ai.text) : "ШІ під час виконання роботи не використовувався."}</p><p>Я виконав(ла) цю роботу самостійно і можу пояснити кожен рядок свого коду та кожне число у звіті.</p>`;
+  h += `<h2>8. Код</h2>`;
+  for (const f of files) h += `<h3>${E(f.name)}${f.changed ? "" : " (не змінено)"}</h3><pre>${E(f.code)}</pre>`;
+  const tr = HIST.filter((x) => x.kind === "test");
+  h += `<h2>9. Журнал роботи</h2><p>Запусків тестів: ${tr.length}; стенда: ${HIST.filter((x) => x.kind === "bench").length}. ${HIST.length ? `Перша дія: ${new Date(HIST[0].t).toLocaleString("uk-UA")}; остання: ${new Date(HIST[HIST.length - 1].t).toLocaleString("uk-UA")}.` : ""}</p>`;
+  h += `<script type="application/json" id="asd-report">${JSON.stringify(J).replace(/</g, "\\u003c")}<\/script></body></html>`;
+  const safe = (s) => s.replace(/[\s'’"\/\\:*?<>|]+/g, "_");
+  const fname = `ЛР${DATA.lab}_${safe(name.split(/\s+/)[0])}_${safe(group)}.html`;
+  const blob = new Blob([h], { type: "text/html" });
+  const url = URL.createObjectURL(blob);
+  logRun("report", DATA.lab, fname);
+  msg.innerHTML = `<div class="card ok"><h3>Звіт готовий: <span class="mono">${esc(fname)}</span></h3><p>Якщо завантаження не почалося саме, натисніть <a id="dl" href="${url}" download="${esc(fname)}"><b>зберегти файл звіту</b></a>. Відкрийте файл у браузері й перевірте, що все на місці, потім завантажте його в завдання Classroom. PDF і архів коду не потрібні.</p></div>`;
+  $("dl").click();
+}
+async function restoreFromReport(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const txt = await f.text(); const m = txt.match(/<script type="application\/json" id="asd-report">([\s\S]*?)<\/script>/);
+  const msg = $("report-msg");
+  if (!m) { msg.innerHTML = `<div class="card bad"><h3>Це не звіт лабораторного середовища</h3></div>`; return; }
+  const J = JSON.parse(m[1]);
+  if (J.lab !== DATA.lab) { msg.innerHTML = `<div class="card bad"><h3>Це звіт до ЛР ${esc(J.lab)}, а відкрито ЛР ${esc(DATA.lab)}</h3></div>`; return; }
+  for (const x of J.files) if (eds[x.name]) eds[x.name].setValue(x.code);
+  for (const a of J.answers) save(":ans:" + a.id, a.answer);
+  for (const x of J.hypotheses) { save(":hyp:" + x.id, x.verdict); save(":hypw:" + x.id, x.why); }
+  save(":st:name", J.student.name); save(":st:group", J.student.group); save(":st:num", J.student.num || "");
+  save(":variant", J.variant); save(":fail", J.fail); save(":ai:mode", J.ai.mode); save(":ai:text", J.ai.text);
+  if (J.history) { HIST = J.history.concat(HIST); saveJ(":hist", HIST); }
+  location.reload();
+}
+
+// ======================================================================== startup
+async function main() {
+  const id = decodeURIComponent(location.hash.slice(1)) || new URLSearchParams(location.search).get("lab") || "1-01";
+  try { DATA = await (await fetch(BASE + "labs/" + id + ".json")).json(); }
+  catch (e) { $("h1").textContent = "Лабораторну " + id + " не знайдено"; setStatus("Немає даних лабораторної", "err"); return; }
+  KEY = "asd-lab-" + DATA.lab;
+  document.title = `ЛР ${DATA.lab} · ${DATA.title}`;
+  $("labid").textContent = DATA.lab; $("h1").textContent = DATA.title; $("topic").textContent = DATA.subtitle || DATA.topic;
+  RES = loadJ(":res", { tests: {}, benches: {} }); RES.tests = RES.tests || {}; RES.benches = RES.benches || {}; HIST = loadJ(":hist", []);
+
+  // editors
+  $("filetabs").innerHTML = DATA.files.map((f) => `<button class="ftab" role="tab" type="button" data-f="${esc(f.name)}">${esc(f.name)}</button>`).join("");
+  for (const f of DATA.files) {
+    const box = document.createElement("div"); box.dataset.f = f.name; $("editor").appendChild(box);
+    const ed = CodeMirror(box, Object.assign({ value: load(":code:" + f.name, f.stub) }, cmOpts)); eds[f.name] = ed;
+    let tm = null; ed.on("change", () => { clearTimeout(tm); tm = setTimeout(() => save(":code:" + f.name, ed.getValue()), 400); clearErrMarks(); markTodos(ed); });
+    markTodos(ed);
+  }
+  document.querySelectorAll(".ftab").forEach((b) => b.onclick = () => showFile(b.dataset.f));
+  showFile(DATA.files[0].name);
+  // action buttons
+  $("actions").innerHTML = DATA.tests.map((t, i) => `<button class="btn${i ? "" : " primary"}" type="button" data-run data-test="${esc(t.id)}" disabled>${esc(t.label)} · ${esc(t.make)}</button>`).join("") +
+    `<button class="btn" type="button" data-run id="go-bench" disabled>Стенд</button><button class="btn" type="button" data-run id="run-ex" disabled>Свій приклад</button>`;
+  document.querySelectorAll("[data-test]").forEach((b) => b.onclick = () => runTests(DATA.tests.find((t) => t.id === b.dataset.test)));
+  $("go-bench").onclick = () => showTab("bench");
+  $("run-ex").onclick = runExample;
+  renderSteps();
+  // tests from the last session: restore step dots
+  const lt = RES.tests.test; if (lt) for (const s of DATA.steps) { const g = lt.groups.find((x) => x.name === (s.group || s.suite)); if (g && !g.skip) stepState[s.fn] = g.ok ? "ok" : "bad"; }
+  renderSteps();
+  // panels
+  document.querySelectorAll(".tab").forEach((t) => t.onclick = () => showTab(t.dataset.tab));
+  $("p-task").innerHTML = DATA.tasks_html;
+  $("p-task").querySelectorAll(".tex").forEach((el) => { try { katex.render(el.textContent, el, { throwOnError: false }); } catch (e) {} });
+  $("p-task").querySelectorAll("textarea[data-q]").forEach((el) => bindInput(el, ":ans:" + el.dataset.q));
+  $("p-tests").innerHTML = `<p class="muted">Натисніть <b>${esc(DATA.tests[0].label)}</b>: середовище збере ваш код разом із готовими файлами комплекту і запустить ті самі тести, що й <code>${esc(DATA.tests[0].make)}</code>.</p>`;
+  $("p-bench").innerHTML = `<div class="row"><label for="bmode">Ціль</label><select id="bmode">${DATA.benches.map((b) => `<option value="${esc(b.id)}">${esc(b.label)}</option>`).join("")}</select>
+    <label for="nmax">NMAX</label><select id="nmax"></select><label for="reps">REPS</label><select id="reps"></select>
+    <button class="btn primary" type="button" data-run id="run-bench" disabled>Запустити стенд</button></div>
+    <p class="muted" id="bench-note"></p><p class="muted">Час у браузері менш точний, ніж після <code>gcc -O2</code>, а абсолютні числа більші; коефіцієнти подвоєння і лічильники <code>cmp</code> — ті самі. Для звіту беруться результати останнього запуску кожної цілі.</p><div id="bench-out"></div>`;
+  $("bmode").onchange = benchControls; $("nmax").onchange = benchNote; $("reps").onchange = benchNote; $("run-bench").onclick = runBench;
+  benchControls();
+  $("p-ex").innerHTML = `<p class="muted">Короткий експеримент: оголошуйте змінні, викликайте свої функції, друкуйте через <code>printf</code>.</p><div id="ex-ed"></div><pre class="out" id="ex-out" hidden></pre>`;
+  exEd = CodeMirror($("ex-ed"), Object.assign({ value: load(":ex", DATA.example) }, cmOpts)); exEd.setSize(null, 200); exEd.on("change", () => save(":ex", exEd.getValue()));
+  const roNames = Object.keys(DATA.readonly);
+  $("p-files").innerHTML = `<p class="muted">Готовий код комплекту — лише для читання: тут видно, що перевіряють тести і як стенд викликає ваші функції.</p><div class="ro-files" id="ro-list">${roNames.map((n) => `<button class="chip" type="button" data-n="${esc(n)}"><code>${esc(n)}</code></button>`).join("")}</div><div id="ro-ed"></div>`;
+  roEd = CodeMirror($("ro-ed"), Object.assign({}, cmOpts, { value: DATA.readonly[roNames[0]], readOnly: true })); roEd.setSize(null, 420);
+  $("ro-list").querySelectorAll(".chip").forEach((b) => b.onclick = () => { roEd.setValue(DATA.readonly[b.dataset.n]); roEd.scrollTo(0, 0); });
+  renderReportForm();
+  // copy / reset act on the visible file
+  $("copy").onclick = async () => { const b = $("copy"); try { await navigator.clipboard.writeText(eds[active].getValue()); b.textContent = "Скопійовано"; } catch (e) { b.textContent = "Не вдалося"; } setTimeout(() => b.textContent = "Копіювати файл", 2500); };
+  let armed = false;
+  $("reset").onclick = () => { const b = $("reset"); if (!armed) { armed = true; b.textContent = `Так, стерти ${active}`; b.classList.add("danger"); setTimeout(() => { armed = false; b.textContent = "Скинути до заготовки"; b.classList.remove("danger"); }, 4000); return; }
+    armed = false; b.textContent = "Скинути до заготовки"; b.classList.remove("danger"); eds[active].setValue(DATA.files.find((f) => f.name === active).stub); };
+  setBusy(true);
+  startCompiler();
+}
+window.addEventListener("hashchange", () => location.reload());
+main();
+</script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Лабораторні АСД</title>
+<style>
+:root { --bg: #f3f5f2; --panel: #fff; --ink: #1c2420; --muted: #5c6a63; --line: #d6ddd8; --accent: #2f6b4f; --accent-soft: #e3efe8; --ok: #2e7d4f;
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
+@media (prefers-color-scheme: dark) { :root { --bg: #141a17; --panel: #1b231f; --ink: #e3ebe6; --muted: #9aaba2; --line: #2e3a34; --accent: #6fbf94; --accent-soft: #23362c; --ok: #7fd3a1; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--sans); padding: 28px 16px 48px; }
+.wrap { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.eyebrow { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+h1 { font-size: 28px; margin: 2px 0; line-height: 1.2; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.card { display: flex; flex-direction: column; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; color: inherit; text-decoration: none; }
+a.card:hover { border-color: var(--accent); }
+a.card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.id { font-weight: 600; color: var(--accent); font-size: 13px; }
+.t { font-weight: 600; font-size: 16px; }
+.st { font-size: 12.5px; color: var(--muted); }
+.st.ok { color: var(--ok); }
+ol { margin: 0; padding-left: 20px; } li { margin: 4px 0; }
+h2.sec { font-size: 18px; margin: 6px 0 -6px; }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Алгоритми та структури даних · ЧНУ імені Богдана Хмельницького</div>
+    <h1>Посібник і лабораторні</h1>
+    <p class="muted">Посібник зручно читати з телефона, лабораторні виконуються в браузері: нічого встановлювати не потрібно.</p>
+  </header>
+  <h2 class="sec">Посібник</h2>
+  <div class="list" id="book"></div>
+  <h2 class="sec">Лабораторні роботи</h2>
+  <div class="list" id="list"></div>
+  <section class="box">
+    <b>Як працювати</b>
+    <ol>
+      <li>Відкрийте лабораторну. Ліворуч — ваш код, праворуч — вкладка «Завдання» з текстом роботи і полями для відповідей.</li>
+      <li>Пишіть код замість рядків <code>// ваш код</code>, натискайте «Перевірити» після кожного кроку.</li>
+      <li>Запустіть стенд: таблиця, коефіцієнти подвоєння і графіки будуються автоматично.</li>
+      <li>Вкладка «Звіт» → заповніть поля → «Сформувати і завантажити звіт» → завантажте файл у завдання Classroom.</li>
+    </ol>
+    <p class="muted" style="margin-top:8px">Код і відповіді зберігаються лише в цьому браузері. Щоб продовжити на іншому комп'ютері, сформуйте звіт і там натисніть «Відновити зі звіту».</p>
+  </section>
+  <footer class="muted" style="font-size:12px">Лабораторне середовище АСД, версія 0.1 · компілятор C — xcc (WebAssembly, MIT) · редактор — CodeMirror (MIT) · формули — KaTeX (MIT)</footer>
+</div>
+<script>
+const LABS = [{"lab": "1-01", "title": "Вимірювальний стенд", "topic": "Таймер, метод подвоєння з медіаною, генератори входів; find_max, min_max, попарна перевірка дублікатів"}, {"lab": "1-08", "title": "Елементарні сортування", "topic": "Бульбашкове, вставки з бінарним пошуком, вставки зі сторожем, Шелл 4–1"}];
+const BOOK = [{"ch": "1", "title": "Алгоритми та продуктивність"}];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function status(id) {
+  try {
+    const r = JSON.parse(localStorage.getItem("asd-lab-" + id + ":res") || "null");
+    const t = r && r.tests && r.tests.test; if (!t) return ["", "ще не починали"];
+    return t.failed ? ["", `тести: ${t.total - t.failed} з ${t.total}`] : ["ok", "усі тести пройдено"];
+  } catch (e) { return ["", ""]; }
+}
+document.getElementById("book").innerHTML = BOOK.map((b) => `<a class="card" href="book/ch${String(b.ch).padStart(2, "0")}.html"><span class="id">Розділ ${esc(b.ch)}</span><span class="t">${esc(b.title)}</span><span class="muted">теорія, приклади, задачі, тест для самоконтролю</span></a>`).join("") + `<div class="card" style="border-style:dashed"><span class="muted">Наступні розділи з’являться на сайті поступово; поки що — PDF у Classroom.</span></div>`;
+document.getElementById("list").innerHTML = LABS.map((l) => { const [c, s] = status(l.lab);
+  return `<a class="card" href="lab.html#${esc(l.lab)}"><span class="id">ЛР ${esc(l.lab)}</span><span class="t">${esc(l.title)}</span><span class="muted">${esc(l.topic)}</span><span class="st ${c}">${esc(s)}</span></a>`; }).join("");
+</script>
+</body>
+</html>
