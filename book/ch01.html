@@ -420,7 +420,7 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
   </main>
 </div>
 <script>
-if (top !== self) { document.body.classList.add("embed"); document.documentElement.style.scrollPaddingTop = "8px"; if (location.hash) { const t = document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView(); } }
+if (top !== self) { document.body.classList.add("embed"); document.documentElement.style.scrollPaddingTop = "8px"; }
 // зміст: висувна панель на телефоні, підсвічування поточного підрозділу, прогрес читання
 const side = document.getElementById("side"), tb = document.getElementById("tocbtn");
 tb.onclick = (e) => { e.stopPropagation(); const o = side.classList.toggle("open"); tb.setAttribute("aria-expanded", o); };
@@ -436,7 +436,7 @@ addEventListener("scroll", () => {
   clearTimeout(t); t = setTimeout(() => { try { localStorage.setItem(KEY, String(h.scrollTop)); } catch (e) {} }, 300);
 }, { passive: true });
 // повернутися туди, де зупинилися (якщо сторінку відкрито без #якоря)
-if (!location.hash) { try { const y = +localStorage.getItem(KEY); if (y > 400) setTimeout(() => scrollTo(0, y), 50); } catch (e) {} }
+if (!location.hash && top === self) { try { const y = +localStorage.getItem(KEY); if (y > 400) setTimeout(() => scrollTo(0, y), 50); } catch (e) {} }
 // копіювання коду
 document.querySelectorAll(".code .cp").forEach((b) => b.onclick = async () => { try { await navigator.clipboard.writeText(b.nextElementSibling.innerText); b.textContent = "Скопійовано"; } catch (e) { b.textContent = "Не вдалося"; } setTimeout(() => b.textContent = "Копіювати", 2000); });
 // тест для самоконтролю

@@ -782,20 +782,23 @@ function stepDone(st) {
 }
 function stepState2(st) { const d = stepDone(st); if (d && !field(":donet:" + st.id)) save(":donet:" + st.id, new Date().toISOString()); return d ? "done" : field(":skip:" + st.id) === "1" ? "skip" : ""; }
 const hhmm = (iso) => iso ? new Date(iso).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" }) : "";
+// номер етапу всередині частини (аудиторія 1…6, удома 1…2, …): «етап», щоб не плутати з «кроками» самої ЛР
+function posInPart(i) { const grp = (x) => x.part === "variant" ? "extra" : x.part; const g = grp(R()[i]); const xs = R().map((x, j) => [x, j]).filter(([x]) => grp(x) === g); return [xs.findIndex(([, j]) => j === i) + 1, xs.length]; }
 function renderTrack() {
   let html = "", lastPart = "";
   R().forEach((st, i) => {
     const part = st.part === "variant" ? "extra" : st.part;
     if (part !== lastPart) { html += `<li class="sep">${{ class: "Аудиторія", home: "Удома", extra: "Додатково", report: "Здача" }[part]}</li>`; lastPart = part; }
     const s = stepState2(st);
-    html += `<li><button type="button" data-i="${i}" class="${s}${i === G.cur ? " cur" : ""}" title="${esc(st.title)}${s === "done" ? " — виконано" : s === "skip" ? " — пропущено" : ""}" aria-label="${esc(st.title)}">${s === "done" ? "✓" : i}</button></li>`;
+    const [k] = posInPart(i);
+    html += `<li><button type="button" data-i="${i}" class="${s}${i === G.cur ? " cur" : ""}" title="${esc(st.title)}${s === "done" ? " — виконано" : s === "skip" ? " — пропущено" : ""}" aria-label="${esc(st.title)}">${s === "done" ? "✓" : k}</button></li>`;
   });
   $("track").innerHTML = html;
   $("track").querySelectorAll("button").forEach((b) => b.onclick = () => go(+b.dataset.i));
   const cnt = (p) => { const xs = R().filter((x) => x.part === p && x.kind !== "checkpoint"); return [xs.filter(stepDone).length, xs.length]; };
-  const [c1, c2] = cnt("class"), [h1, h2] = cnt("home"), sk = R().filter((x) => stepState2(x) === "skip").length;
-  const all = R().filter((x) => x.kind !== "checkpoint"), done = all.filter(stepDone).length;
-  $("gsum").innerHTML = `Аудиторна частина: <b>${c1} з ${c2}</b> · удома: <b>${h1} з ${h2}</b> · усього <b>${done} з ${all.length}</b> кроків${sk ? ` · пропущено: <b>${sk}</b>` : ""}`;
+  const [c1, c2] = cnt("class"), [h1, h2] = cnt("home"), [e1, e2] = [cnt("extra"), cnt("variant")].reduce((a, b) => [a[0] + b[0], a[1] + b[1]]);
+  const rep = R().find((x) => x.kind === "report"), sk = R().filter((x) => stepState2(x) === "skip").length;
+  $("gsum").innerHTML = `Аудиторія: <b>${c1} з ${c2}</b> етапів · удома: <b>${h1} з ${h2}</b> · звіт: <b>${rep && stepDone(rep) ? "сформовано" : "ще ні"}</b> · додатково (необов'язково): <b>${e1} з ${e2}</b>${sk ? ` · пропущено: <b>${sk}</b>` : ""}`;
 }
 function answerBlock(ids, optional) {
   return ids.map((id) => { const q = DATA.questions.find((x) => x.id === id); if (!q) return "";
@@ -809,7 +812,7 @@ function focusFn(fn) {
     let s0 = a; while (s0 > 0 && /^\s*\/\//.test(ed.getLine(s0 - 1))) s0--;
     let e = a; while (e < ed.lineCount() - 1 && ed.getLine(e) !== "}") e++;
     for (let i = 0; i < ed.lineCount(); i++) if (i < s0 || i > e) ed.addLineClass(i, "text", "dimline");
-    showFile(f.name); setTimeout(() => { ed.refresh(); ed.scrollIntoView({ line: Math.max(0, s0 - 1), ch: 0 }, 60); ed.setCursor({ line: a + 2, ch: 4 }); }, 30);
+    showFile(f.name); setTimeout(() => { ed.refresh(); ed.scrollTo(null, Math.max(0, ed.heightAtLine(Math.max(0, s0 - 1), "local") - 8)); }, 30);
     return;
   }
 }
@@ -830,10 +833,12 @@ function go(i) {
     case "read": {
       const secs = (st.text.match(/§\s?\d+(?:\.\d+)*/g) || []).map((x) => x.replace(/§\s?/, ""));
       const first = secs[0] ? `book/ch${secs[0].split(".")[0].padStart(2, "0")}.html#s${secs[0].replace(/\./g, "-")}` : "";
-      place(first ? `<iframe class="book" src="${first}" title="Посібник"></iframe>` : `<div class="panel"><p class="muted">Матеріал для підготовки — у посібнику.</p></div>`);
+      place(first ? `<iframe class="book" id="gbook" src="${first.split("#")[0]}" title="Посібник"></iframe>` : `<div class="panel"><p class="muted">Матеріал для підготовки — у посібнику.</p></div>`);
+      // якір прокручуємо всередині iframe вручну: перехід за #якорем прокрутив би й саму сторінку середовища
+      if (first) $("gbook").onload = () => { try { const w = $("gbook").contentWindow, t = w.document.getElementById(first.split("#")[1]); if (t) w.scrollTo(0, t.getBoundingClientRect().top + w.scrollY - 8); } catch (e) {} };
       break; }
     case "answers": place(answerBlock(st.qs), `<div class="panel"><p class="muted">Готова функція <code>has_duplicate_pairwise</code> — у файлі <code>algos.c</code> нижче. Нічого не запускайте: спершу передбачте.</p></div>`, $("p-files"));
-      { const n = "algos.c"; if (DATA.readonly[n]) { roEd.setValue(DATA.readonly[n]); const l = DATA.readonly[n].split("\n").findIndex((x) => /has_duplicate_pairwise\s*\(/.test(x)); setTimeout(() => { roEd.refresh(); if (l >= 0) roEd.scrollIntoView({ line: l + 12, ch: 0 }); }, 30); } }
+      { const n = "algos.c"; if (DATA.readonly[n]) { roEd.setValue(DATA.readonly[n]); const l = DATA.readonly[n].split("\n").findIndex((x) => /has_duplicate_pairwise\s*\(/.test(x)); setTimeout(() => { roEd.refresh(); if (l >= 0) roEd.scrollTo(null, Math.max(0, roEd.heightAtLine(Math.max(0, l - 3), "local"))); }, 30); } }
       break;
     case "code": place(ED, $("p-tests"), st.qs ? answerBlock(st.qs) : ""); focusFn(st.fn); break;
     case "bench": place(st.fn ? ED : null, $("p-bench"), st.qs ? answerBlock(st.qs) : ""); sel(st.bench); nmaxAtLeast(st.nmin || 0); if (st.fn) focusFn(st.fn); showBenchResult(); break;
@@ -847,12 +852,12 @@ function go(i) {
   $("gwork").querySelectorAll("textarea[data-g]").forEach((el) => { bindInput(el, el.dataset.g); el.addEventListener("input", () => { clearTimeout(G.t); G.t = setTimeout(() => { renderTrack(); renderCard(); }, 500); }); });
   for (const n in eds) eds[n].refresh();
   renderCard(); renderTrack();
-  if (matchMedia("(max-width: 960px)").matches) $("gcard").scrollIntoView({ block: "start" });
+  { const el = matchMedia("(max-width: 960px)").matches ? $("gcard") : $("guide"); if (el.getBoundingClientRect().top < 0 || G.moved) el.scrollIntoView({ block: "start" }); G.moved = true; }
 }
 function renderCard() {
   const st = R()[G.cur], s = stepState2(st), n = R().length;
   const t = field(":donet:" + st.id);
-  const card = `<div class="row"><span class="badge ${st.part}">${PART[st.part]}</span><span class="muted" style="font-size:13px">крок ${G.cur} з ${n - 1}</span></div>
+  const card = `<div class="row"><span class="badge ${st.part}">${PART[st.part]}</span><span class="muted" style="font-size:13px">етап ${posInPart(G.cur).join(" з ")}</span></div>
     <h2>${esc(st.title)}</h2><div class="body">${st.text_html}</div>
     ${st.hint_html ? `<details><summary class="muted">Підказка</summary>${st.hint_html}</details>` : ""}
     <div class="gcheck"><b>Як перевірити.</b> ${st.check_html.replace(/^<p>|<\/p>$/g, "")}</div>
@@ -869,7 +874,7 @@ function renderCard() {
   nav("gskip", () => { save(":skip:" + st.id, "1"); logRun("skip", st.id, ""); go(G.cur + 1); });
   nav("gread", () => { save(":done:" + st.id, "1"); go(G.cur + 1); });
   nav("gfull", showFull);
-  $("gnav").innerHTML = `<button class="btn" type="button" ${G.cur ? "" : "disabled"} id="gnp">← Назад</button><span>Крок ${G.cur} з ${n - 1}</span><button class="btn primary" type="button" ${G.cur < n - 1 ? "" : "disabled"} id="gnn">Далі →</button>`;
+  $("gnav").innerHTML = `<button class="btn" type="button" ${G.cur ? "" : "disabled"} id="gnp">← Назад</button><span>${esc(st.title)}</span><button class="btn primary" type="button" ${G.cur < n - 1 ? "" : "disabled"} id="gnn">Далі →</button>`;
   $("gnp").onclick = () => go(G.cur - 1); $("gnn").onclick = () => go(G.cur + 1);
 }
 function renderCheckpoint(el) {
