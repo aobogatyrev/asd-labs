@@ -118,6 +118,7 @@ a { color: var(--accent); }
 .filetabs { display: flex; gap: 4px; flex-wrap: wrap; }
 .ftab { font: inherit; font-family: var(--mono); font-size: 13px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
 .ftab[aria-selected="true"] { color: var(--ink); border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.chip .via { color: var(--warn); font-weight: 600; }
 .edslot > div { display: none; } .edslot > div.on { display: block; }
 .doc { line-height: 1.55; }
 .doc h2 { font-size: 18px; margin: 18px 0 6px; } .doc h2:first-of-type { margin-top: 4px; }
@@ -142,6 +143,46 @@ textarea:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 
 .hyp { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
 .radio { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; }
 h2.sec { font-size: 16px; margin: 8px 0 0; }
+
+/* ---- guided mode ---- */
+.modebtn { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+.modebtn:hover { border-color: var(--accent); color: var(--ink); }
+.gbar { display: flex; flex-direction: column; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+.track { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.track .sep { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin: 0 4px 0 8px; }
+.track button { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); background: var(--bg); color: var(--muted); font: 600 13px var(--sans); cursor: pointer; display: grid; place-items: center; padding: 0; }
+.track button.done { background: var(--ok); border-color: var(--ok); color: var(--accent-ink); }
+.track button.skip { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+.track button.cur { outline: 3px solid var(--accent); outline-offset: 2px; }
+.gsum { font-size: 13.5px; color: var(--muted); } .gsum b { color: var(--ink); }
+.ggrid { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 16px; align-items: start; }
+@media (max-width: 960px) { .ggrid { grid-template-columns: minmax(0, 1fr); } }
+.gcard { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; position: sticky; top: 12px; }
+@media (max-width: 960px) { .gcard { position: static; } }
+.gcard h2 { margin: 0; font-size: 21px; line-height: 1.25; }
+.badge { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 10px; background: var(--accent-soft); color: var(--accent); }
+.badge.home { background: var(--warn-soft); color: var(--warn); } .badge.report { background: var(--ok-soft); color: var(--ok); } .badge.extra, .badge.variant { background: var(--gutter); color: var(--muted); }
+.gcard .body p { margin: 6px 0; } .gcard .body ul { margin: 4px 0; padding-left: 20px; } .gcard .body li { margin: 3px 0; }
+.gcard code { font-family: var(--mono); font-size: 12.5px; background: var(--gutter); padding: 0 4px; border-radius: 4px; }
+.gcheck { border-left: 3px solid var(--accent); padding: 2px 10px; font-size: 14px; }
+.gstate { font-size: 14px; font-weight: 600; } .gstate.ok { color: var(--ok); } .gstate.skip { color: var(--warn); }
+.gbtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.gwork { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.gwork > .pane, .gwork > .panel { border-radius: 0; border-left: 0; border-right: 0; }
+.gwork > :first-child { border-top: 0; }
+.gwork .panel { border-top: 1px solid var(--line); }
+.gq { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-bottom: 1px solid var(--line); }
+.gq .qt { font-size: 14.5px; } .gq .qt b { color: var(--accent); }
+.dimline { opacity: .4; }
+.gnav { display: none; }
+@media (max-width: 960px) { .gnav { display: flex; position: sticky; bottom: 0; z-index: 5; gap: 8px; justify-content: space-between; align-items: center; background: var(--panel); border-top: 1px solid var(--line); padding: 8px 12px; margin: 0 -16px; }
+  .gnav span { font-size: 13px; color: var(--muted); } }
+.pts { width: 100%; border-collapse: collapse; font-size: 14px; } .pts td { border-bottom: 1px solid var(--line); padding: 4px 6px; } .pts td:last-child { text-align: right; white-space: nowrap; font-weight: 600; }
+.overlay { position: fixed; inset: 0; z-index: 50; background: var(--bg); overflow: auto; padding: 24px 16px; }
+.overlay .in { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+.overlay h2 { font-size: 26px; margin: 0; } .overlay .big li { font-size: 19px; margin: 8px 0; list-style: none; } .overlay .big { padding: 0; }
+.overlay .doc { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; }
+iframe.book { width: 100%; height: 640px; border: 0; background: var(--panel); }
 </style>
 </head>
 <body>
@@ -152,11 +193,20 @@ h2.sec { font-size: 16px; margin: 8px 0 0; }
       <h1 id="h1">Завантаження…</h1>
       <p class="topic" id="topic"></p>
     </div>
-    <span class="status busy" id="status" role="status">Компілятор C завантажується…</span>
+    <div class="row"><button class="modebtn" id="modebtn" type="button" hidden></button><span class="status busy" id="status" role="status">Компілятор C завантажується…</span></div>
   </header>
 
-  <div class="grid">
-    <section class="pane edwrap" aria-label="Ваш код">
+  <div id="guide" hidden>
+    <div class="gbar"><ol class="track" id="track" aria-label="Кроки лабораторної"></ol><div class="gsum" id="gsum"></div></div>
+    <div class="ggrid" style="margin-top:16px">
+      <section class="pane gcard" id="gcard" aria-live="polite"></section>
+      <section class="pane gwork" id="gwork" aria-label="Робоча зона"></section>
+    </div>
+    <nav class="gnav" id="gnav"></nav>
+  </div>
+
+  <div class="grid" id="freegrid">
+    <section class="pane edwrap" id="edpane" aria-label="Ваш код">
       <div class="filebar">
         <div class="filetabs" id="filetabs" role="tablist" aria-label="Ваші файли"></div>
         <span class="hint">пишіть замість рядків <code class="mono">// ваш код</code></span>
@@ -278,6 +328,7 @@ let RES = { tests: {}, benches: {} }, HIST = [];
 function logRun(kind, id, summary) { HIST.push({ t: new Date().toISOString(), kind, id, summary }); if (HIST.length > 400) HIST = HIST.slice(-400); saveJ(":hist", HIST); }
 
 // hash of the student's files: lets the report say whether results belong to the submitted code
+function plural(n, one, few, many) { const a = Math.abs(n) % 100, b = a % 10; return `${n} ${a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many}`; }
 function fnv(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ("0000000" + h.toString(16)).slice(-8); }
 const codeOf = (name) => eds[name].getValue();
 const codeHash = (names) => fnv(names.map((n) => n + "\n" + codeOf(n)).join("\n\u0000"));
@@ -286,6 +337,7 @@ const codeHash = (names) => fnv(names.map((n) => n + "\n" + codeOf(n)).join("\n\
 const eds = {}; let active = null;
 const cmOpts = { mode: "text/x-csrc", lineNumbers: true, indentUnit: 4, tabSize: 4, indentWithTabs: false, matchBrackets: true,
   extraKeys: { Tab: (cm) => cm.replaceSelection("    ") } };
+function saveCode() { for (const n in eds) save(":code:" + n, eds[n].getValue()); }
 function markTodos(ed) { for (let i = 0; i < ed.lineCount(); i++) { if (/^\s*\/\/\s*ваш код/.test(ed.getLine(i))) ed.addLineClass(i, "background", "todoline"); else ed.removeLineClass(i, "background", "todoline"); } }
 function showFile(name) {
   active = name;
@@ -307,12 +359,18 @@ function markErr(f, l) { if (!eds[f]) return; eds[f].addLineClass(l, "background
 // ======================================================================== steps
 const stepState = {};
 function renderSteps() {
-  $("steps").innerHTML = DATA.steps.map((s, i) => `<button class="chip" type="button" data-i="${i}" title="${esc(s.check)}"><span class="dot ${stepState[s.fn] || ""}"></span><span><b>${esc(s.label)}</b> · <code>${esc(s.fn)}</code> · задача ${esc(s.task)}</span></button>`).join("");
-  $("steps").querySelectorAll(".chip").forEach((b) => b.onclick = () => jumpFn(DATA.steps[+b.dataset.i].fn));
+  $("steps").innerHTML = DATA.steps.map((s, i) => {
+    const st = stepState[s.fn] || "";
+    const how = s.bench ? (st === "ok" ? " · стенд ✓" : " · <span class=\"via\">перевіряється стендом</span>") : "";
+    const title = s.bench ? "Цю функцію перевіряють не тести, а стенд: вкладка «Стенд» → «Запустити стенд»" : s.check;
+    return `<button class="chip" type="button" data-i="${i}" title="${esc(title)}"><span class="dot ${st}"></span><span><b>${esc(s.label)}</b> · <code>${esc(s.fn)}</code> · задача ${esc(s.task)}${how}</span></button>`;
+  }).join("");
+  $("steps").querySelectorAll(".chip").forEach((b) => b.onclick = () => { const s = DATA.steps[+b.dataset.i]; jumpFn(s.fn); if (s.bench && stepState[s.fn] !== "ok") showTab("bench"); });
 }
 
 // ======================================================================== tabs
 function showTab(name) {
+  if (window.G && G.on) { if (name === "report") renderChecklist(); return; }
   document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", t.dataset.tab === name ? "true" : "false"));
   document.querySelectorAll(".panel").forEach((p) => p.hidden = p.dataset.panel !== name);
   if (name === "files" && roEd) setTimeout(() => roEd.refresh(), 0);
@@ -402,6 +460,7 @@ function parseTests(out, parser) {
   return groups;
 }
 async function runTests(target, quiet) {
+  saveCode();
   setBusy(true); if (!quiet) showTab("tests");
   const P = $("p-tests"); if (!quiet) P.innerHTML = `<p class="muted">Збираємо і запускаємо: ${esc(target.make)}…</p>`;
   const hash = codeHash(target.files);
@@ -428,8 +487,12 @@ async function runTests(target, quiet) {
     const shown = g.fails.slice(0, 8), more = g.fails.length - shown.length;
     html += `<div class="card ${g.ok ? "ok" : "bad"}"><h3>${g.ok ? "✓" : "✗"} <span class="mono">${esc(g.name)}</span> <span class="tag">${esc(tag)}</span>${go}</h3>${shown.length ? `<ul>${shown.map((f) => `<li>${esc(f)}</li>`).join("")}${more > 0 ? `<li class="muted">і ще ${more}</li>` : ""}</ul>` : ""}</div>`;
   }
+  const bs = DATA.steps.find((x) => x.bench);
+  if (target.id === "test" && bs && r.status === "ok" && stepState[bs.fn] !== "ok")
+    html += `<div class="card warn"><p><b>${failed ? "Ще одне:" : "Тести пройдено."} ${esc(bs.label)} — функцію <code>${esc(bs.fn)}</code> — перевіряє стенд, а не тести.</b></p><p>Відкрийте вкладку <button class="lnk" type="button" id="to-bench">«Стенд»</button> і натисніть «Запустити стенд». Коли з'являться таблиця і графіки, крапка біля «${esc(bs.label)}» стане зеленою.</p></div>`;
   if (r.out.trim()) html += `<details><summary class="muted">Повний вивід ${esc(target.make)}</summary><pre class="out">${esc(r.out)}</pre></details>`;
   P.innerHTML = html; wireLinks(P);
+  if ($("to-bench")) $("to-bench").onclick = () => showTab("bench");
   return res;
 }
 
@@ -500,6 +563,7 @@ function showBenchResult() {
   $("bench-out").innerHTML = res ? `<p class="muted">Останній запуск: ${new Date(res.t).toLocaleString("uk-UA")}, NMAX=${res.nmax}, REPS=${res.reps}${stale ? " · <b>код змінено після запуску — запустіть стенд ще раз</b>" : ""}</p>` + benchView(b, res) : `<p class="muted">Стенд ще не запускався.</p>`;
 }
 async function runBench() {
+  saveCode();
   const b = benchById($("bmode").value), n = +$("nmax").value, reps = +$("reps").value;
   setBusy(true); showTab("bench"); const O = $("bench-out");
   O.innerHTML = `<p class="muted">Стенд працює (кілька секунд)…</p><pre class="out" id="bench-live"></pre>`;
@@ -508,7 +572,7 @@ async function runBench() {
   setBusy(false);
   const fc = failCard(r, "Стенд");
   const lines = r.out.trim().split("\n").filter((l) => l && !l.startsWith("algo,"));
-  logRun("bench", b.id, r.status === "ok" ? `${lines.length} рядків, NMAX=${n}` : r.status);
+  logRun("bench", b.id, r.status === "ok" ? `${plural(lines.length, "рядок", "рядки", "рядків")}, NMAX=${n}` : r.status);
   if (r.status === "ok" && lines.length) {
     RES.benches[b.id] = { t: new Date().toISOString(), hash, nmax: n, reps, out: r.out.slice(0, 40000) }; saveJ(":res", RES);
     const bs = DATA.steps.find((x) => x.bench); if (bs && b.id === "bench0") stepState[bs.fn] = "ok"; renderSteps();
@@ -536,7 +600,7 @@ async function runExample() {
 
 // ======================================================================== report form
 const texPlain = (s) => s.replace(/\$([^$]+)\$/g, (_, t) => t.replace(/\\(le|leq)\b/g, "≤").replace(/\\(ge|geq)\b/g, "≥").replace(/\\approx/g, "≈").replace(/\\cdot/g, "·").replace(/\\ldots|\\dots/g, "…")
-  .replace(/\\lceil/g, "⌈").replace(/\\rceil/g, "⌉").replace(/\\lfloor/g, "⌊").replace(/\\rfloor/g, "⌋").replace(/\\log/g, "log").replace(/\\,/g, " ").replace(/\\[a-zA-Z]+/g, "").replace(/[{}]/g, "")).replace(/`([^`]+)`/g, "$1").replace(/\*\*/g, "");
+  .replace(/\\lceil/g, "⌈").replace(/\\rceil/g, "⌉").replace(/\\lfloor/g, "⌊").replace(/\\rfloor/g, "⌋").replace(/\\log/g, "log").replace(/\\,/g, " ").replace(/\\[a-zA-Z]+/g, "").replace(/[{}]/g, "")).split("`").map((x, i) => i % 2 ? x : x.replace(/\*\*/g, "").replace(/(^|[\s(«])\*([^*\s][^*]*?)\*(?=[\s.,;:!?)»]|$)/g, "$1$2")).join("");
 function field(k) { return load(k, ""); }
 function bindInput(el, k) { el.value = load(k, el.value || ""); el.addEventListener("input", () => save(k, el.value)); }
 function renderReportForm() {
@@ -569,7 +633,7 @@ function renderReportForm() {
   for (const h of DATA.hypotheses) { const v = field(":hyp:" + h.id); document.querySelectorAll(`input[name="hyp-${h.id}"]`).forEach((r) => { r.checked = r.value === v; r.onchange = () => save(":hyp:" + h.id, r.value); }); }
   const ai = field(":ai:mode"); document.querySelectorAll('input[name="ai"]').forEach((r) => { r.checked = r.value === ai; r.onchange = () => save(":ai:mode", r.value); });
   const num = $("st-num"); const sv = () => { const n = +num.value; const v = DATA.variants.find((x) => n > 0 && x.mod === n % 3); $("myvariant").innerHTML = v ? `Ваш варіант: <b>${esc(texPlain(v.text))}</b>` : ""; }; num.addEventListener("input", sv); sv();
-  $("make-report").onclick = makeReport;
+  $("make-report").onclick = () => makeReport();
   $("restore").onchange = restoreFromReport;
 }
 function answersState() { return DATA.questions.map((q) => ({ id: q.id, text: q.text, section: q.section, optional: !!q.optional, answer: field(":ans:" + q.id) })); }
@@ -579,7 +643,7 @@ function renderChecklist() {
   for (const t of DATA.tests) {
     const r = RES.tests[t.id];
     const stale = r && r.hash !== codeHash(t.files);
-    items.push(!r ? ["", `${t.make}: ще не запускали`] : [r.failed || r.status !== "ok" ? "bad" : "ok", `${t.make}: ${r.status === "ok" ? `${r.total - r.failed} з ${r.total} груп тестів` : "не компілюється / помилка"}${stale ? " (код змінено — тести перезапустяться під час формування звіту)" : ""}`]);
+    items.push(!r ? ["", `${t.make}: ще не запускали`] : [r.failed || r.status !== "ok" ? "bad" : "ok", `${t.make}: ${r.status === "ok" ? `пройдено ${r.total - r.failed} з ${r.total} (групи тестів)` : "не компілюється / помилка"}${stale ? " (код змінено — тести перезапустяться під час формування звіту)" : ""}`]);
   }
   for (const b of DATA.benches) { const r = RES.benches[b.id]; if (r) items.push([r.hash === codeHash(b.files) ? "ok" : "bad", `${b.label}: NMAX=${r.nmax}${r.hash === codeHash(b.files) ? "" : " — код змінено після запуску, запустіть ще раз"}`]); }
   if (!RES.benches.bench0) items.push(["", `${DATA.benches[0].label}: стенд ще не запускали`]);
@@ -598,12 +662,38 @@ pre{background:#fbfcfa;border:1px solid #d6ddd8;border-radius:6px;padding:8px 10
 .ok{color:#2e7d4f}.bad{color:#b3261e}.q{color:#5c6a63;font-size:14px}.a{white-space:pre-wrap;border-left:3px solid #2f6b4f;padding:2px 10px;margin:4px 0 12px}
 .empty{color:#b3261e;font-style:italic}figure{margin:8px 0}figcaption{font-size:13px;color:#5c6a63}.legend{font-size:12.5px}.series{font-weight:600;margin-top:8px;font-family:monospace}
 .warn{background:#fbf0d9;border:1px solid #8a5a00;border-radius:6px;padding:6px 10px}@media print{h2{break-after:avoid}pre{break-inside:avoid}}`;
+// груба перевірка декларації ШІ: не крапка, не набір однакових символів, кілька справжніх слів
+function aiTextProblem(t) {
+  const x = (t || "").trim();
+  const words = x.match(/[A-Za-zА-Яа-яІіЇїЄєҐґ'’]{2,}/g) || [];
+  const letters = (x.match(/[A-Za-zА-Яа-яІіЇїЄєҐґ]/g) || []).length;
+  if (!x) return "опис не заповнено";
+  if (letters < 25 || words.length < 5) return "опис занадто короткий";
+  if (new Set(words.map((w) => w.toLowerCase())).size < 4) return "опис складається з повторів";
+  if (/(.)\1{5,}/.test(x)) return "опис схожий на випадковий набір символів";
+  if (!/(для|щоб|пояснен|перевір|помилк|код|тест|задач|питан|прикл|переклад|ідея|ідею|алгоритм|функці)/i.test(x)) return "незрозуміло, для чого використовувався ШІ";
+  return "";
+}
 async function makeReport() {
   const msg = $("report-msg");
   const name = field(":st:name").trim(), group = field(":st:group").trim();
   if (!name || !group) { msg.innerHTML = `<div class="card bad"><h3>Заповніть прізвище, ім'я і групу</h3></div>`; return; }
   if (!field(":ai:mode")) { msg.innerHTML = `<div class="card bad"><h3>Позначте, чи використовували ви ШІ (розділ 6)</h3></div>`; return; }
   if (!$("honest").checked) { msg.innerHTML = `<div class="card bad"><h3>Підтвердіть, що виконали роботу самостійно</h3></div>`; return; }
+  if (field(":ai:mode") === "yes") { const why = aiTextProblem(field(":ai:text")); if (why) { msg.innerHTML = `<div class="card bad"><h3>Декларація ШІ (розділ 6): ${esc(why)}</h3><p>Напишіть одним-двома реченнями: який інструмент, для чого саме і як ви перевірили результат. Наприклад: «ChatGPT — пояснив помилку компілятора в min_max; виправлення зробив сам і перевірив тестами».</p></div>`; return; } }
+  const miss = [];
+  const noAns = answersState().filter((a) => !a.optional && a.answer.trim().length < 20).map((a) => a.id);
+  if (noAns.length) miss.push(`немає відповідей на задачі ${noAns.join(", ")} (вкладка «Завдання»)`);
+  const noWhy = DATA.hypotheses.filter((h) => !field(":hyp:" + h.id) || field(":hypw:" + h.id).trim().length < 10).map((h) => h.id);
+  if (noWhy.length) miss.push(`гіпотези ${noWhy.join(", ")} без висновку або без пояснення «чим саме»`);
+  if (!RES.benches[DATA.benches[0].id]) miss.push("стенд не запускався — у звіті не буде таблиці");
+  if (miss.length && !makeReport.confirmed) {
+    makeReport.confirmed = true;
+    msg.innerHTML = `<div class="card warn"><h3>Звіт неповний</h3><ul>${miss.map((m) => `<li>${esc(m)}</li>`).join("")}</ul><p>Допишіть і натисніть «Сформувати» ще раз — або натисніть ще раз зараз, щоб сформувати звіт як є (порожні місця буде позначено червоним).</p></div>`;
+    setTimeout(() => { makeReport.confirmed = false; }, 60000);
+    return;
+  }
+  makeReport.confirmed = false;
   msg.innerHTML = `<p class="muted">Запускаємо тести для фінальної версії коду…</p>`;
   for (const t of DATA.tests) await runTests(t, true);
   renderChecklist();
@@ -624,7 +714,7 @@ async function makeReport() {
   h += `<h2>1. Тести</h2>`;
   for (const t of tests) {
     if (!t.t) { h += `<p><b>${E(t.make)}</b>: не запускались</p>`; continue; }
-    h += `<p><b>${E(t.make)}</b>: ${t.status === "ok" ? (t.failed ? `<span class="bad">не пройдено ${t.failed} з ${t.total}</span>` : `<span class="ok">усі ${t.total} груп тестів пройдено</span>`) : `<span class="bad">${t.status === "error" ? "не компілюється" : E(t.status)}</span>`}</p><ul>` +
+    h += `<p><b>${E(t.make)}</b>: ${t.status === "ok" ? (t.failed ? `<span class="bad">не пройдено ${t.failed} з ${t.total}</span>` : `<span class="ok">усі тести пройдено (${plural(t.total, "група", "групи", "груп")})</span>`) : `<span class="bad">${t.status === "error" ? "не компілюється" : E(t.status)}</span>`}</p><ul>` +
       t.groups.filter((g) => !g.skip).map((g) => `<li class="${g.ok ? "ok" : "bad"}">${g.ok ? "✓" : "✗"} ${E(g.name)}${g.fails.length ? ": " + E(g.fails.slice(0, 4).join("; ")) : ""}</li>`).join("") + `</ul>`;
   }
   h += `<h2>2. Вимірювання</h2>`;
@@ -669,6 +759,168 @@ async function restoreFromReport(e) {
   location.reload();
 }
 
+
+// ======================================================================== guided mode (покроковий маршрут)
+var G = { cur: 0, on: false };
+const R = () => DATA.route.steps;
+const PART = { class: "в аудиторії", home: "удома", extra: "додатково", variant: "«відмінно»", report: "здача" };
+const filled = (id) => field(":ans:" + id).trim().length >= 20;
+function groupOk(name, test = "test") { const r = RES.tests[test]; if (!r || r.status !== "ok") return false; const g = r.groups.find((x) => x.name === name); return !!(g && g.ok); }
+function stepDone(st) {
+  const qs = (st.qs || []).every(filled);
+  switch (st.kind) {
+    case "read": return field(":done:" + st.id) === "1";
+    case "answers": return qs;
+    case "code": return groupOk(st.group) && qs;
+    case "bench": { const b = RES.benches[st.bench]; return !!(b && b.nmax >= (st.nmin || 0) && b.hash === codeHash(benchById(st.bench).files)) && qs; }
+    case "checkpoint": return R().filter((x) => x.part === "class" && x.kind !== "checkpoint").every(stepDone);
+    case "extra": { const r = RES.tests.test_extra; return !!(r && r.status === "ok" && !r.failed) && (st.qs || []).some(filled); }
+    case "variant": return field(":variant").trim().length >= 40;
+    case "report": return HIST.some((h) => h.kind === "report");
+  }
+  return false;
+}
+function stepState2(st) { const d = stepDone(st); if (d && !field(":donet:" + st.id)) save(":donet:" + st.id, new Date().toISOString()); return d ? "done" : field(":skip:" + st.id) === "1" ? "skip" : ""; }
+const hhmm = (iso) => iso ? new Date(iso).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" }) : "";
+function renderTrack() {
+  let html = "", lastPart = "";
+  R().forEach((st, i) => {
+    const part = st.part === "variant" ? "extra" : st.part;
+    if (part !== lastPart) { html += `<li class="sep">${{ class: "Аудиторія", home: "Удома", extra: "Додатково", report: "Здача" }[part]}</li>`; lastPart = part; }
+    const s = stepState2(st);
+    html += `<li><button type="button" data-i="${i}" class="${s}${i === G.cur ? " cur" : ""}" title="${esc(st.title)}${s === "done" ? " — виконано" : s === "skip" ? " — пропущено" : ""}" aria-label="${esc(st.title)}">${s === "done" ? "✓" : i}</button></li>`;
+  });
+  $("track").innerHTML = html;
+  $("track").querySelectorAll("button").forEach((b) => b.onclick = () => go(+b.dataset.i));
+  const cnt = (p) => { const xs = R().filter((x) => x.part === p && x.kind !== "checkpoint"); return [xs.filter(stepDone).length, xs.length]; };
+  const [c1, c2] = cnt("class"), [h1, h2] = cnt("home"), sk = R().filter((x) => stepState2(x) === "skip").length;
+  const all = R().filter((x) => x.kind !== "checkpoint"), done = all.filter(stepDone).length;
+  $("gsum").innerHTML = `Аудиторна частина: <b>${c1} з ${c2}</b> · удома: <b>${h1} з ${h2}</b> · усього <b>${done} з ${all.length}</b> кроків${sk ? ` · пропущено: <b>${sk}</b>` : ""}`;
+}
+function answerBlock(ids, optional) {
+  return ids.map((id) => { const q = DATA.questions.find((x) => x.id === id); if (!q) return "";
+    return `<div class="gq"><div class="qt"><b>Задача ${esc(id)}.</b> ${esc(texPlain(q.text))}</div><textarea rows="5" data-g=":ans:${esc(id)}" placeholder="${optional ? "Якщо виконували — ваша відповідь" : "Ваша відповідь своїми словами — у звіт"}"></textarea></div>`; }).join("");
+}
+function focusFn(fn) {
+  for (const n in eds) { const ed = eds[n]; for (let i = 0; i < ed.lineCount(); i++) ed.removeLineClass(i, "text", "dimline"); }
+  if (!fn) return;
+  for (const f of DATA.files) {
+    const ed = eds[f.name], a = fnLine(ed, fn); if (a < 0) continue;
+    let s0 = a; while (s0 > 0 && /^\s*\/\//.test(ed.getLine(s0 - 1))) s0--;
+    let e = a; while (e < ed.lineCount() - 1 && ed.getLine(e) !== "}") e++;
+    for (let i = 0; i < ed.lineCount(); i++) if (i < s0 || i > e) ed.addLineClass(i, "text", "dimline");
+    showFile(f.name); setTimeout(() => { ed.refresh(); ed.scrollIntoView({ line: Math.max(0, s0 - 1), ch: 0 }, 60); ed.setCursor({ line: a + 2, ch: 4 }); }, 30);
+    return;
+  }
+}
+function place(...nodes) { const W = $("gwork"); W.innerHTML = ""; for (const n of nodes) if (n) { if (typeof n === "string") W.insertAdjacentHTML("beforeend", n); else { W.appendChild(n); n.hidden = false; } } }
+function go(i) {
+  G.cur = Math.max(0, Math.min(R().length - 1, i)); save(":gcur", String(G.cur));
+  const st = R()[G.cur];
+  // park all movable panels back in the free grid first
+  const park = $("freegrid").querySelector(".pane:last-child");
+  for (const id of ["p-tests", "p-bench", "p-report", "p-files", "p-ex"]) { const n = $(id); n.hidden = true; park.appendChild(n); }
+  $("freegrid").insertBefore($("edpane"), $("freegrid").firstChild);
+  focusFn(null);
+  for (const b of document.querySelectorAll("#go-bench, #run-ex")) b.hidden = true;
+  { const bx = document.querySelector('[data-test="test_extra"]'); if (bx) bx.hidden = st.kind !== "extra"; const bt = document.querySelector('[data-test="test"]'); if (bt) bt.hidden = st.kind === "extra"; }
+  const ED = $("edpane"), sel = (id) => { $("bmode").value = id; benchControls(); };
+  const nmaxAtLeast = (m) => { const o = [...$("nmax").options].find((x) => +x.value >= m); if (o) { $("nmax").value = o.value; benchNote(); } };
+  switch (st.kind) {
+    case "read": {
+      const secs = (st.text.match(/§\s?\d+(?:\.\d+)*/g) || []).map((x) => x.replace(/§\s?/, ""));
+      const first = secs[0] ? `book/ch${secs[0].split(".")[0].padStart(2, "0")}.html#s${secs[0].replace(/\./g, "-")}` : "";
+      place(first ? `<iframe class="book" src="${first}" title="Посібник"></iframe>` : `<div class="panel"><p class="muted">Матеріал для підготовки — у посібнику.</p></div>`);
+      break; }
+    case "answers": place(answerBlock(st.qs), `<div class="panel"><p class="muted">Готова функція <code>has_duplicate_pairwise</code> — у файлі <code>algos.c</code> нижче. Нічого не запускайте: спершу передбачте.</p></div>`, $("p-files"));
+      { const n = "algos.c"; if (DATA.readonly[n]) { roEd.setValue(DATA.readonly[n]); const l = DATA.readonly[n].split("\n").findIndex((x) => /has_duplicate_pairwise\s*\(/.test(x)); setTimeout(() => { roEd.refresh(); if (l >= 0) roEd.scrollIntoView({ line: l + 12, ch: 0 }); }, 30); } }
+      break;
+    case "code": place(ED, $("p-tests"), st.qs ? answerBlock(st.qs) : ""); focusFn(st.fn); break;
+    case "bench": place(st.fn ? ED : null, $("p-bench"), st.qs ? answerBlock(st.qs) : ""); sel(st.bench); nmaxAtLeast(st.nmin || 0); if (st.fn) focusFn(st.fn); showBenchResult(); break;
+    case "extra": place(ED, $("p-tests"), $("p-bench"), answerBlock(st.qs, true)); showFile("extra.c"); { const o = [...$("bmode").options].find((x) => x.value.startsWith("extra")); if (o) sel(o.value); } break;
+    case "variant": place(`<div class="gq"><div class="qt" id="gvar"></div><textarea rows="8" data-g=":variant" placeholder="Постановка, що зроблено, що виміряно, висновок"></textarea></div>`, ED);
+      { const n = +field(":st:num"), v = DATA.variants.find((x) => n > 0 && x.mod === n % 3); $("gvar").innerHTML = v ? `Ваш варіант (№ ${n} у списку): <b>${esc(texPlain(v.text))}</b>` : `Вкажіть номер у списку на кроці «Звіт» — тут з'явиться ваш варіант. Варіанти: ${DATA.variants.map((x) => `NN mod 3 = ${x.mod} — ${esc(texPlain(x.text))}`).join("; ")}.`; }
+      break;
+    case "checkpoint": place(`<div class="panel" id="gcp"></div>`); renderCheckpoint($("gcp")); break;
+    case "report": place(`<div class="panel" id="gpts"></div>`, $("p-report")); renderPoints($("gpts")); renderChecklist(); break;
+  }
+  $("gwork").querySelectorAll("textarea[data-g]").forEach((el) => { bindInput(el, el.dataset.g); el.addEventListener("input", () => { clearTimeout(G.t); G.t = setTimeout(() => { renderTrack(); renderCard(); }, 500); }); });
+  for (const n in eds) eds[n].refresh();
+  renderCard(); renderTrack();
+  if (matchMedia("(max-width: 960px)").matches) $("gcard").scrollIntoView({ block: "start" });
+}
+function renderCard() {
+  const st = R()[G.cur], s = stepState2(st), n = R().length;
+  const t = field(":donet:" + st.id);
+  const card = `<div class="row"><span class="badge ${st.part}">${PART[st.part]}</span><span class="muted" style="font-size:13px">крок ${G.cur} з ${n - 1}</span></div>
+    <h2>${esc(st.title)}</h2><div class="body">${st.text_html}</div>
+    ${st.hint_html ? `<details><summary class="muted">Підказка</summary>${st.hint_html}</details>` : ""}
+    <div class="gcheck"><b>Як перевірити.</b> ${st.check_html.replace(/^<p>|<\/p>$/g, "")}</div>
+    <div class="gstate ${s === "done" ? "ok" : s}">${s === "done" ? `✓ Виконано${t ? " о " + hhmm(t) : ""}` : s === "skip" ? "Пропущено — поверніться, коли будете готові" : "Ще не виконано"}</div>
+    <div class="gbtns">${G.cur > 0 ? `<button class="btn" type="button" id="gprev">← Назад</button>` : ""}
+      ${st.kind === "read" && s !== "done" ? `<button class="btn primary" type="button" id="gread">Прочитав(ла)</button>` : ""}
+      ${s !== "done" && st.kind !== "report" && st.kind !== "read" ? `<button class="btn" type="button" id="gskip">Пропустити поки</button>` : ""}
+      ${G.cur < n - 1 ? `<button class="btn${s === "done" ? " primary" : ""}" type="button" id="gnext">Далі →</button>` : ""}
+      <button class="lnk" type="button" id="gfull" style="margin-left:auto">Повний опис ЛР</button></div>`;
+  $("gcard").innerHTML = card;
+  $("gcard").querySelectorAll(".tex").forEach((el) => { try { katex.render(el.textContent, el, { throwOnError: false }); } catch (e) {} });
+  const nav = (id, f) => { const b = $(id); if (b) b.onclick = f; };
+  nav("gprev", () => go(G.cur - 1)); nav("gnext", () => go(G.cur + 1));
+  nav("gskip", () => { save(":skip:" + st.id, "1"); logRun("skip", st.id, ""); go(G.cur + 1); });
+  nav("gread", () => { save(":done:" + st.id, "1"); go(G.cur + 1); });
+  nav("gfull", showFull);
+  $("gnav").innerHTML = `<button class="btn" type="button" ${G.cur ? "" : "disabled"} id="gnp">← Назад</button><span>Крок ${G.cur} з ${n - 1}</span><button class="btn primary" type="button" ${G.cur < n - 1 ? "" : "disabled"} id="gnn">Далі →</button>`;
+  $("gnp").onclick = () => go(G.cur - 1); $("gnn").onclick = () => go(G.cur + 1);
+}
+function renderCheckpoint(el) {
+  const xs = R().filter((x) => x.part === "class" && x.kind !== "checkpoint");
+  el.innerHTML = `<ul class="check">${xs.map((x) => `<li class="${stepDone(x) ? "ok" : ""}">${esc(x.title)}${stepDone(x) ? ` — о ${hhmm(field(":donet:" + x.id))}` : field(":skip:" + x.id) === "1" ? " — пропущено" : ""}</li>`).join("")}</ul>
+    <div class="row"><button class="btn primary" type="button" id="gshow">Показати викладачеві</button></div>`;
+  $("gshow").onclick = showTeacher;
+}
+function showTeacher() {
+  const xs = R().filter((x) => x.part === "class" && x.kind !== "checkpoint"), ok = xs.filter(stepDone).length;
+  const name = field(":st:name").trim();
+  const b = RES.benches.bench0, fm = b && (b.out.split("\n").find((l) => l.startsWith("find_max,random,100000")) || "");
+  const ov = document.createElement("div"); ov.className = "overlay"; ov.setAttribute("role", "dialog");
+  ov.innerHTML = `<div class="in"><div class="eyebrow">ЛР ${esc(DATA.lab)} · чекпоінт аудиторної частини</div><h2>${name ? esc(name) : "Ім'я не вказано (крок «Звіт»)"}${field(":st:group") ? " · " + esc(field(":st:group")) : ""}</h2>
+    <p class="summary ${ok === xs.length ? "ok" : "bad"}">${ok === xs.length ? "Аудиторну частину виконано" : `Виконано ${ok} з ${xs.length}`}</p>
+    <ul class="big">${xs.map((x) => `<li>${stepDone(x) ? "✓" : "○"} ${esc(x.title)}${stepDone(x) ? ` <span class="muted">— ${hhmm(field(":donet:" + x.id))}</span>` : ""}</li>`).join("")}</ul>
+    ${fm ? `<p class="muted">Рядок стенда: <code>${esc(fm)}</code></p>` : ""}
+    <p class="muted">Відбиток коду: <code>${codeHash(DATA.files.map((f) => f.name))}</code> · ${new Date().toLocaleString("uk-UA")}</p>
+    <div class="row"><button class="btn primary" type="button" id="ovclose">Закрити</button></div></div>`;
+  document.body.appendChild(ov); $("ovclose").onclick = () => ov.remove(); $("ovclose").focus();
+}
+function showFull() {
+  const ov = document.createElement("div"); ov.className = "overlay";
+  ov.innerHTML = `<div class="in"><div class="row"><h2 style="flex:1">ЛР ${esc(DATA.lab)} · повний опис</h2><button class="btn primary" type="button" id="ovclose">Закрити</button></div><div class="doc">${DATA.tasks_html}</div></div>`;
+  ov.querySelectorAll(".answer").forEach((x) => x.remove());
+  ov.querySelectorAll(".tex").forEach((el) => { try { katex.render(el.textContent, el, { throwOnError: false }); } catch (e) {} });
+  document.body.appendChild(ov); $("ovclose").onclick = () => ov.remove();
+}
+function renderPoints(el) {
+  const P = DATA.route.points || [];
+  let sum = 0, max = 0;
+  const rows = P.map((p) => { max += p.pts; const got = !p.manual && p.steps.every((id) => stepDone(R().find((x) => x.id === id))); if (got) sum += p.pts; return `<tr><td>${esc(p.label)}</td><td>${p.manual ? "на захисті" : got ? `${p.pts} з ${p.pts}` : `0 з ${p.pts}`}</td></tr>`; }).join("");
+  const skipped = R().filter((x) => stepState2(x) === "skip").map((x) => x.title);
+  el.innerHTML = `<h3 style="margin:0 0 6px">Орієнтовно: ${sum} з ${max - P.filter((p) => p.manual).reduce((a, p) => a + p.pts, 0)} балів (без захисту)</h3><table class="pts">${rows}</table>
+    <p class="muted" style="font-size:13px">Орієнтовна оцінка за кроками маршруту. Остаточні бали ставить викладач після перевірки звіту і захисту.</p>
+    ${skipped.length ? `<div class="card warn"><b>Пропущено:</b> ${skipped.map(esc).join(", ")} — можна повернутися через смугу кроків угорі.</div>` : ""}`;
+}
+function initGuide() {
+  const guided = DATA.route && load(":mode", "guided") !== "free";
+  const mb = $("modebtn");
+  if (DATA.route) { mb.hidden = false; mb.textContent = guided ? "Вільний режим" : "Покроковий режим"; mb.onclick = () => { save(":mode", guided ? "free" : "guided"); location.reload(); }; }
+  if (!guided) return;
+  G.on = true; $("guide").hidden = false; $("freegrid").hidden = true; $("steps").hidden = true;
+  // after each run: refresh statuses
+  for (const name of ["runTests", "runBench", "makeReport"]) {
+    const orig = window[name];
+    window[name] = async (...a) => { const r = await orig(...a); renderTrack(); renderCard(); if (R()[G.cur].kind === "checkpoint") renderCheckpoint($("gcp")); if (R()[G.cur].kind === "report") renderPoints($("gpts")); return r; };
+  }
+  go(+load(":gcur", "0") || 0);
+}
+
 // ======================================================================== startup
 async function main() {
   const id = decodeURIComponent(location.hash.slice(1)) || new URLSearchParams(location.search).get("lab") || "1-01";
@@ -698,6 +950,7 @@ async function main() {
   renderSteps();
   // tests from the last session: restore step dots
   const lt = RES.tests.test; if (lt) for (const s of DATA.steps) { const g = lt.groups.find((x) => x.name === (s.group || s.suite)); if (g && !g.skip) stepState[s.fn] = g.ok ? "ok" : "bad"; }
+  { const bs = DATA.steps.find((x) => x.bench), rb = RES.benches.bench0; if (bs && rb && rb.hash === codeHash(DATA.benches[0].files)) stepState[bs.fn] = "ok"; }
   renderSteps();
   // panels
   document.querySelectorAll(".tab").forEach((t) => t.onclick = () => showTab(t.dataset.tab));
@@ -709,7 +962,7 @@ async function main() {
     <label for="nmax">NMAX</label><select id="nmax"></select><label for="reps">REPS</label><select id="reps"></select>
     <button class="btn primary" type="button" data-run id="run-bench" disabled>Запустити стенд</button></div>
     <p class="muted" id="bench-note"></p><p class="muted">Час у браузері менш точний, ніж після <code>gcc -O2</code>, а абсолютні числа більші; коефіцієнти подвоєння і лічильники <code>cmp</code> — ті самі. Для звіту беруться результати останнього запуску кожної цілі.</p><div id="bench-out"></div>`;
-  $("bmode").onchange = benchControls; $("nmax").onchange = benchNote; $("reps").onchange = benchNote; $("run-bench").onclick = runBench;
+  $("bmode").onchange = benchControls; $("nmax").onchange = benchNote; $("reps").onchange = benchNote; $("run-bench").onclick = () => runBench();
   benchControls();
   $("p-ex").innerHTML = `<p class="muted">Короткий експеримент: оголошуйте змінні, викликайте свої функції, друкуйте через <code>printf</code>.</p><div id="ex-ed"></div><pre class="out" id="ex-out" hidden></pre>`;
   exEd = CodeMirror($("ex-ed"), Object.assign({ value: load(":ex", DATA.example) }, cmOpts)); exEd.setSize(null, 200); exEd.on("change", () => save(":ex", exEd.getValue()));
@@ -723,10 +976,13 @@ async function main() {
   let armed = false;
   $("reset").onclick = () => { const b = $("reset"); if (!armed) { armed = true; b.textContent = `Так, стерти ${active}`; b.classList.add("danger"); setTimeout(() => { armed = false; b.textContent = "Скинути до заготовки"; b.classList.remove("danger"); }, 4000); return; }
     armed = false; b.textContent = "Скинути до заготовки"; b.classList.remove("danger"); eds[active].setValue(DATA.files.find((f) => f.name === active).stub); };
+  initGuide();
   setBusy(true);
   startCompiler();
 }
 window.addEventListener("hashchange", () => location.reload());
+addEventListener("pagehide", () => { try { saveCode(); } catch (e) {} });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") try { saveCode(); } catch (e) {} });
 main();
 </script>
 </body>

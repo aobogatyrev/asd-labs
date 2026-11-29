@@ -93,6 +93,7 @@ details summary { cursor: pointer; font-weight: 600; }
 footer { margin-top: 48px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 600px) { body { font-size: 16.5px; } h1 { font-size: 22px; } h2 { font-size: 20px; } h3 { font-size: 17.5px; } .code pre { font-size: 12.5px; } table { font-size: 13.5px; } }
+body.embed .bar, body.embed nav.side { display: none; } body.embed .layout { display: block; } body.embed main { padding-top: 4px; }
 @media print { .bar, nav.side, .cp { display: none !important; } .layout { display: block; } }
 </style>
 </head>
@@ -419,6 +420,7 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
   </main>
 </div>
 <script>
+if (top !== self) { document.body.classList.add("embed"); document.documentElement.style.scrollPaddingTop = "8px"; if (location.hash) { const t = document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView(); } }
 // зміст: висувна панель на телефоні, підсвічування поточного підрозділу, прогрес читання
 const side = document.getElementById("side"), tb = document.getElementById("tocbtn");
 tb.onclick = (e) => { e.stopPropagation(); const o = side.classList.toggle("open"); tb.setAttribute("aria-expanded", o); };
