@@ -379,7 +379,7 @@ function showFile(name) {
   eds[name].refresh();
 }
 function fnLine(ed, name) {
-  const re = new RegExp("^[\\w\\s\\*]*\\b" + name + "\\s*\\(");
+  const re = new RegExp("^\\w[\\w\\s\\*]*\\b" + name + "\\s*\\(");
   for (let i = 0; i < ed.lineCount(); i++) if (re.test(ed.getLine(i))) return i;
   return -1;
 }
@@ -413,9 +413,25 @@ function showTab(name) {
 }
 
 // ======================================================================== program assembly and diagnostics
-function program(target) {
-  return target.pre + target.files.map((n) => `\n#line 1 "${n}"\n` + codeOf(n).replace(/^[ \t]*#include\b.*$/gm, "") + "\n").join("");
+// усі файли збираються в одну одиницю трансляції: однакові static-імена в різних файлах (наприклад, cmp_int у dup.c і threesum.c)
+// перейменовуються в пізнішому файлі — як і при окремій компіляції, кожен файл бачить свою функцію
+function staticDefs(src) {
+  return [...src.matchAll(/^static\b[^;{=\n]*?\b(\w+)\s*\(/gm)].map((m) => m[1])
+    .concat([...src.matchAll(/^static\b[^(\n]*?\b(\w+)\s*(?:\[[^\]\n]*\])?\s*[=;]/gm)].map((m) => m[1]));
 }
+function program(target, tail) {
+  const seen = new Set(staticDefs(target.pre));
+  // системні заголовки з файлів студента (ctype.h, limits.h, math.h …) — на початок програми, кожен один раз
+  const sys = [...new Set(target.files.flatMap((n) => (codeOf(n).match(/^[ \t]*#include\s*<[^>]+>/gm) || []).map((l) => l.trim().replace(/\s+/g, " "))))]
+    .filter((l) => !/<(stdio|stdlib|string)\.h>/.test(l) && !target.pre.includes(l));
+  return (sys.length ? sys.join("\n") + "\n" : "") + target.pre + target.files.map((n, i) => {
+    let src = codeOf(n).replace(/^[ \t]*#include\b.*$/gm, "");
+    for (const name of staticDefs(src)) { if (seen.has(name)) src = src.replace(new RegExp("\\b" + name + "\\b", "g"), name + "_f" + (i + 1)); else seen.add(name); }
+    return `\n#line 1 "${n}"\n` + src + "\n";
+  }).join("") + (tail ? "\n" + localize(tail, seen) : "");
+}
+// test.c / main_bench.c після файлів студента: їхні static-імена теж не мають збігатися з уже визначеними
+function localize(src, seen) { for (const name of staticDefs(src)) { if (seen.has(name)) src = src.replace(new RegExp("\\b" + name + "\\b", "g"), name + "_t"); else seen.add(name); } return src; }
 const UA = [
   [/NULL pointer dereference/, "звертання за нульовим вказівником (NULL)"],
   [/array index out of bounds/, "вихід за межі масиву"],
@@ -470,6 +486,25 @@ function parseTests(out, parser) {
     for (const k in by) groups.push({ name: "задача " + k, ok: false, fails: by[k] });
     return groups;
   }
+  if (parser === "auto") {
+    // ЛР 1-02 … 1-11: «назва: ok …», «назва   ok (…)», «назва: див. FAIL вище», «назва  FAILED …», «назва  не реалізовано …»;
+    // рядки «  FAIL: …» перед рядком групи належать їй; «  SKIP: …» — група не зарахована
+    let pending = [], skip = false;
+    for (const line of out.split("\n")) {
+      const f = line.match(/^\s+FAIL:?\s*(.*)$/); if (f) { pending.push(f[1].trim()); continue; }
+      if (/^\s+SKIP:/.test(line)) { skip = true; continue; }
+      const g = line.match(/^(?![\s\-=])(.+?)(?::\s+|\s{2,})(ok\b.*|див\. FAIL.*|FAILED.*|не реалізовано.*)$/);
+      if (!g) continue;
+      const name = g[1].trim(), ok = /^ok\b/.test(g[2]) && !skip, sk = (skip || /не реалізовано/.test(g[2])) && !pending.length;
+      const old = groups.find((x) => x.name === name);
+      if (old) { old.ok = old.ok && ok; old.fails.push(...pending); old.skip = old.skip && sk; }
+      else groups.push({ name, ok, skip: sk, fails: pending, step: DATA.steps.find((s) => s.group === name) });
+      pending = []; skip = false;
+    }
+    groups.completed = /(ALL|SOME) TESTS (PASSED|FAILED)/.test(out);
+    groups.allFails = (out.match(/^\s+FAIL:?\s*(.*)$/gm) || []).map((l) => l.replace(/^\s+FAIL:?\s*/, "").trim());
+    return groups;
+  }
   if (parser === "groups") {
     let pending = [];
     for (const line of out.split("\n")) {
@@ -498,7 +533,7 @@ async function runTests(target, quiet) {
   setBusy(true); if (!quiet) showTab("tests");
   const P = $("p-tests"); if (!quiet) P.innerHTML = `<p class="muted">Збираємо і запускаємо: ${esc(target.make)}…</p>`;
   const hash = codeHash(target.files);
-  const r = await run([program(target), target.test, target.call], 20000);
+  const r = await run([program(target, target.test), target.call], 120000);
   setBusy(false);
   const groups = parseTests(r.out, target.parser);
   if (target.id === "test") for (const s of DATA.steps) if (!s.bench) { const g = groups.find((x) => x.step === s); stepState[s.fn] = g ? (g.skip ? "" : g.ok ? "ok" : "bad") : (r.status === "error" ? "" : stepState[s.fn] || ""); }
@@ -506,7 +541,8 @@ async function runTests(target, quiet) {
   const real = groups.filter((g) => !g.skip);
   const failed = real.filter((g) => !g.ok).length;
   const res = { t: new Date().toISOString(), hash, status: r.status, total: real.length, failed,
-    groups: groups.map((g) => ({ name: g.name, ok: g.ok, skip: !!g.skip, fails: g.fails.slice(0, 20) })), out: r.out.slice(0, 20000), err: (r.err || "").slice(0, 4000) };
+    groups: groups.map((g) => ({ name: g.name, ok: g.ok, skip: !!g.skip, fails: g.fails.slice(0, 20) })), out: r.out.slice(0, 20000), err: (r.err || "").slice(0, 4000),
+    completed: groups.completed !== false, allFails: (groups.allFails || []).slice(0, 300) };
   RES.tests[target.id] = res; saveJ(":res", RES);
   logRun("test", target.id, r.status === "ok" ? `${real.length - failed}/${real.length}` : r.status);
   res._r = r;
@@ -604,7 +640,7 @@ async function runBench() {
   setBusy(true); showTab("bench"); const O = $("bench-out");
   O.innerHTML = `<p class="muted">Стенд працює (кілька секунд)…</p><pre class="out" id="bench-live"></pre>`;
   const hash = codeHash(b.files);
-  const r = await run([program(b), b.main, b.call.replace("{nmax}", n).replace("{reps}", reps)], 240000, (out) => { const l = $("bench-live"); if (l) l.textContent = out; });
+  const r = await run([program(b, b.main), b.call.replace("{nmax}", n).replace("{reps}", reps)], 240000, (out) => { const l = $("bench-live"); if (l) l.textContent = out; });
   setBusy(false);
   const fc = failCard(r, "Стенд");
   const lines = r.out.trim().split("\n").filter((l) => l && !l.startsWith("algo,"));
@@ -643,7 +679,7 @@ function renderReportForm() {
   const H = DATA.hypotheses.map((h) => `<div class="hyp"><div><b>${esc(h.id)}.</b> ${esc(texPlain(h.text))}</div>
     <div class="radio">${["підтверджена", "спростована", "не перевірена"].map((v) => `<label><input type="radio" name="hyp-${h.id}" value="${v}"> ${v}</label>`).join("")}</div>
     <textarea rows="2" data-k=":hypw:${h.id}" placeholder="Чим саме: рядок таблиці, коефіцієнт подвоєння"></textarea></div>`).join("");
-  const V = DATA.variants.length ? `<p class="muted">Варіант визначається номером у списку: ${DATA.variants.map((v) => `NN mod 3 = ${v.mod} — ${esc(texPlain(v.text))}`).join("; ")}.</p>` : "";
+  const V = DATA.variants.length ? `<p class="muted">Варіант визначається номером у списку: ${DATA.variants.map((v) => `NN mod ${DATA.variant_mod || 3} = ${v.mod} — ${esc(texPlain(v.text))}`).join("; ")}.</p>` : "";
   $("p-report").innerHTML = `
   <p class="muted">Звіт — один файл, який ви завантажуєте в завдання Classroom. Він збирається автоматично: перед формуванням середовище ще раз запускає тести, а таблиці й графіки бере з останніх запусків стенда. Вам лишається заповнити поля нижче і відповіді у вкладці «Завдання».</p>
   <h2 class="sec">1. Хто виконав</h2>
@@ -668,7 +704,7 @@ function renderReportForm() {
   $("p-report").querySelectorAll("[data-k]").forEach((el) => bindInput(el, el.dataset.k));
   for (const h of DATA.hypotheses) { const v = field(":hyp:" + h.id); document.querySelectorAll(`input[name="hyp-${h.id}"]`).forEach((r) => { r.checked = r.value === v; r.onchange = () => save(":hyp:" + h.id, r.value); }); }
   const ai = field(":ai:mode"); document.querySelectorAll('input[name="ai"]').forEach((r) => { r.checked = r.value === ai; r.onchange = () => save(":ai:mode", r.value); });
-  const num = $("st-num"); if (window.G && G.on && field(":pledge")) num.disabled = true; const sv = () => { const n = +num.value; const v = DATA.variants.find((x) => n > 0 && x.mod === n % 3); $("myvariant").innerHTML = v ? `Ваш варіант: <b>${esc(texPlain(v.text))}</b>` : ""; }; num.addEventListener("input", sv); sv();
+  const num = $("st-num"); if (window.G && G.on && field(":pledge")) num.disabled = true; const sv = () => { const n = +num.value; const v = DATA.variants.find((x) => n > 0 && x.mod === n % (DATA.variant_mod || 3)); $("myvariant").innerHTML = v ? `Ваш варіант: <b>${esc(texPlain(v.text))}</b>` : ""; }; num.addEventListener("input", sv); sv();
   $("make-report").onclick = () => makeReport();
   $("restore").onchange = restoreFromReport;
 }
@@ -873,7 +909,14 @@ const fmtPts = (x) => (Math.round(x * 100) / 100).toLocaleString("uk-UA", { maxi
 const today = () => new Date().toLocaleDateString("sv-SE");
 function groupOk(name, test = "test") { const v = field(":gok:" + test + ":" + name); if (v) return v === "1"; const r = RES.tests[test]; if (!r || r.status !== "ok") return false; const g = r.groups.find((x) => x.name === name); return !!(g && g.ok); }
 // результат групи тестів запам'ятовується лише з успішної компіляції: помилка в іншій функції не забирає зарахований етап
-function rememberGroups(test, res) { if (!res || res.status !== "ok") return; for (const g of res.groups) if (!g.skip) save(":gok:" + test + ":" + g.name, g.ok ? "1" : "0"); }
+function rememberGroups(test, res) {
+  if (!res || res.status !== "ok") return;
+  for (const g of res.groups) if (!g.skip) save(":gok:" + test + ":" + g.name, g.ok ? "1" : "0");
+  // етапи, яким належать лише окремі повідомлення спільної групи тестів: зараховано, якщо тести дійшли до кінця і жодного FAIL з їхніми префіксами
+  if (test === "test" && DATA.route) for (const st of R()) if (st.kind === "code" && st.fprefix && st.fprefix.length)
+    save(":sok:" + st.id, res.completed && !(res.allFails || []).some((f) => st.fprefix.some((p) => f.startsWith(p))) ? "1" : "0");
+}
+function codeOk(st) { return st.fprefix && st.fprefix.length ? field(":sok:" + st.id) === "1" : (st.groups || [st.group]).every((g) => groupOk(g)); }
 // ---- варіант студента: номер у списку → 1…NVAR (0 — без номера) ----
 function VI() { const n = parseInt(field(":st:num"), 10); return n > 0 ? ((n - 1) % (DATA.route.nvar || 20)) + 1 : 0; }
 function qv(q) { return q.v.length === 1 ? [q.v[0], 0] : [q.v[VI()], VI()]; }
@@ -899,7 +942,7 @@ function stepDone(st) {
     case "pledge": return pledged();
     case "read": return field(":done:" + st.id) === "1";
     case "quiz": return (st.quiz || []).every(qOk);
-    case "code": return groupOk(st.group);
+    case "code": return codeOk(st);
     case "bench": return benchOk(st) && (st.quiz || []).every(qOk);
     case "checkpoint": return R().filter((x) => x.part === "class" && !["checkpoint", "pledge", "read"].includes(x.kind)).every(stepDone);
     case "extra": { const r = RES.tests.test_extra; return !!(r && r.status === "ok" && !r.failed); }
@@ -910,7 +953,7 @@ function stepDone(st) {
 }
 function stepPts(st) {
   const p = st.pts || 0; if (!p) return 0;
-  if (st.kind === "code") return groupOk(st.group) ? p : 0;
+  if (st.kind === "code") return codeOk(st) ? p : 0;
   if (st.kind === "bench") return (st.quiz && st.quiz.length) ? p * (0.5 * (benchOk(st) ? 1 : 0) + 0.5 * quizFrac(st)) : (benchOk(st) ? p : 0);
   return p * quizFrac(st);
 }
@@ -947,11 +990,11 @@ function codeView(code, hl, tests) {
 function bookView(secs) {
   const box = document.createElement("div"); box.className = "gbookbox";
   const url = (s) => `book/ch${s.split(".")[0].padStart(2, "0")}.html`;
-  box.innerHTML = (secs.length > 1 ? `<div class="btabs">${secs.map((s, i) => `<button type="button" class="ftab" data-s="${s}" aria-selected="${i ? "false" : "true"}">§${s}</button>`).join("")}<a class="muted" style="margin-left:auto;font-size:13px" href="${url(secs[0])}" target="_blank">відкрити окремо</a></div>` : "") + `<iframe class="book" title="Посібник"></iframe>`;
+  box.innerHTML = (secs.length > 1 ? `<div class="btabs">${secs.map((s, i) => `<button type="button" class="ftab" data-s="${s}" aria-selected="${i ? "false" : "true"}">§${s}</button>`).join("")}<a class="muted" style="margin-left:auto;font-size:13px" href="${url(secs[0])}#s${secs[0].replace(/\./g, "-")}" target="_blank">увесь розділ</a></div>` : `<div class="btabs"><span class="muted" style="font-size:13px">§${secs[0]}</span><a class="muted" style="margin-left:auto;font-size:13px" href="${url(secs[0])}#s${secs[0].replace(/\./g, "-")}" target="_blank">увесь розділ</a></div>`) + `<iframe class="book" title="Посібник"></iframe>`;
   const fr = box.querySelector("iframe");
+  // у рамці — лише потрібний підрозділ (?only=1.1), а не весь розділ
   const show = (s) => { box.querySelectorAll(".btabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.s === s ? "true" : "false"));
-    const scroll = () => { try { const w = fr.contentWindow, t = w.document.getElementById("s" + s.replace(/\./g, "-")); if (t) w.scrollTo(0, t.getBoundingClientRect().top + w.scrollY - 8); } catch (e) {} };
-    if (fr.dataset.u === url(s)) scroll(); else { fr.dataset.u = url(s); fr.onload = scroll; fr.src = url(s); } };
+    const u = url(s) + "?only=" + s; if (fr.dataset.u !== u) { fr.dataset.u = u; fr.src = u; } };
   box.querySelectorAll(".btabs button").forEach((b) => b.onclick = () => show(b.dataset.s));
   setTimeout(() => show(secs[0]), 0);
   return box;
@@ -994,7 +1037,7 @@ function checkQuiz(st) {
 }
 // ---- міні-редактор: лише функції цього етапу; правки повертаються у повний файл ----
 function fnRange(lines, fn) {
-  const re = new RegExp("^[\\w\\s\\*]*\\b" + fn + "\\s*\\(");
+  const re = new RegExp("^\\w[\\w\\s\\*]*\\b" + fn + "\\s*\\(");
   const a = lines.findIndex((l) => re.test(l)); if (a < 0) return null;
   let s0 = a; while (s0 > 0 && /^\s*\/\//.test(lines[s0 - 1])) s0--;
   let e = a; while (e < lines.length - 1 && lines[e] !== "}") e++;
@@ -1022,6 +1065,20 @@ function miniEditor(st) {
 function resultBox() { const d = document.createElement("div"); d.className = "panel gres"; d.id = "gres"; return d; }
 // ---- перевірка таблиці стенда (ЛР 1-01) ----
 const VALIDATE = {
+  // ЛР 1-02 …: кожен рядок еталонної таблиці (лічильники детерміновані) має збігтися з рядком студента; на сайті — лише хеші
+  ref(series, nmax, st) {
+    const P = [];
+    for (const [k, rows] of Object.entries(st.ref || {})) {
+      const s = series.find((x) => x.key === k);
+      if (!s) { P.push(`у таблиці немає серії «${k}» (функцію ще не написано або вона нічого не рахує?)`); continue; }
+      for (const [n, h] of Object.entries(rows)) {
+        const r = s.rows.find((x) => x.n === +n);
+        if (!r) { P.push(`«${k}»: немає рядка n = ${n}`); break; }
+        if (fnv(`${DATA.lab}|${k}|${n}|${r.cmp}|${r.moves}`) !== h) { P.push(`«${k}», n = ${n}: лічильники cmp/moves не збігаються з еталоном`); break; }
+      }
+    }
+    return P.slice(0, 8);
+  },
   lab101(series, nmax) {
     const P = []; const get = (k) => series.find((s) => s.key === k);
     const fm = get("find_max, random"), mm = get("min_max, random"), dd = get("dup_pairwise, distinct"), dr = get("dup_pairwise, random");
@@ -1041,14 +1098,14 @@ async function runBenchStep(st) {
   saveCode(); setBusy(true);
   box.innerHTML = `<p class="muted">Стенд працює: NMAX = ${st.nmax}, REPS = ${st.reps} (кілька секунд)…</p><pre class="out" id="glive"></pre>`;
   const hash = codeHash(b.files);
-  const r = await run([program(b), b.main, b.call.replace("{nmax}", st.nmax).replace("{reps}", st.reps)], 240000, (out) => { const l = $("glive"); if (l) l.textContent = out; });
+  const r = await run([program(b, b.main), b.call.replace("{nmax}", st.nmax).replace("{reps}", st.reps)], 240000, (out) => { const l = $("glive"); if (l) l.textContent = out; });
   setBusy(false);
   const lines = r.out.trim().split("\n").filter((l) => l && !l.startsWith("algo,"));
   logRun("bench", b.id, r.status === "ok" ? `${plural(lines.length, "рядок", "рядки", "рядків")}, NMAX=${st.nmax}` : r.status);
   let html = failCard(r, "Стенд");
   if (r.status === "ok" && lines.length) {
     RES.benches[b.id] = { t: new Date().toISOString(), hash, nmax: st.nmax, reps: st.reps, out: r.out.slice(0, 40000) }; saveJ(":res", RES);
-    const P = VALIDATE[st.validate] ? VALIDATE[st.validate](parseCsv(r.out), st.nmax) : [];
+    const P = VALIDATE[st.validate] ? VALIDATE[st.validate](parseCsv(r.out), st.nmax, st) : [];
     save(":bok:" + st.id, P.length ? "0" : "1");
     html += P.length ? `<div class="card bad"><h3>Таблиця є, але щось не так</h3><ul>${P.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : `<p class="summary ok">✓ Стенд працює, таблиця правильна</p>`;
     html += benchView(b, RES.benches[b.id]);
@@ -1060,9 +1117,16 @@ async function runCodeStep(st) {
   const box = $("gres"); box.innerHTML = `<p class="muted">Збираємо і запускаємо тести…</p>`;
   const res = await runTests(DATA.tests[0], true);
   if (res.status !== "ok") { box.innerHTML = failCard(res._r, "Тест"); wireLinks(box); return; }
-  const g = res.groups.find((x) => x.name === st.group);
-  box.innerHTML = !g ? `<div class="card warn"><h3>Тести цієї функції не запустилися</h3></div>` : g.ok ? `<p class="summary ok">✓ ${esc(st.group)}: усі тести пройдено</p>` :
-    `<div class="card bad"><h3>✗ ${esc(st.group)}: не пройдено</h3><ul>${g.fails.slice(0, 8).map((f) => `<li>${esc(f)}</li>`).join("")}</ul></div>`;
+  if (st.fprefix && st.fprefix.length) {
+    const mine = (res.allFails || []).filter((f) => st.fprefix.some((p) => f.startsWith(p)));
+    box.innerHTML = !res.completed ? `<div class="card bad"><h3>Тести не дійшли до кінця</h3><p>Програма аварійно завершилась або зациклилась — див. вивід у вкладці «Тести».</p></div>`
+      : !mine.length ? `<p class="summary ok">✓ ${esc(st.fns.join(", "))}: тести пройдено</p>`
+      : `<div class="card bad"><h3>✗ ${esc(st.fns.join(", "))}: не пройдено</h3><ul>${mine.slice(0, 8).map((f) => `<li>${esc(f)}</li>`).join("")}</ul></div>`;
+    return;
+  }
+  const gs = (st.groups || [st.group]).map((n) => [n, res.groups.find((x) => x.name === n)]);
+  box.innerHTML = gs.map(([n, g]) => !g ? `<div class="card warn"><h3>Тести «${esc(n)}» не запустилися</h3><p>Можливо, програма завершилась аварійно раніше — див. вивід у вкладці «Тести».</p></div>` : g.ok ? `<p class="summary ok">✓ ${esc(n)}: усі тести пройдено</p>` :
+    `<div class="card bad"><h3>✗ ${esc(n)}: ${g.skip ? "ще не реалізовано" : "не пройдено"}</h3><ul>${g.fails.slice(0, 8).map((f) => `<li>${esc(f)}</li>`).join("")}</ul></div>`).join("");
 }
 // ---- навігація ----
 function place(...nodes) { const W = $("gwork"); W.innerHTML = ""; for (const n of nodes) if (n) { if (typeof n === "string") W.insertAdjacentHTML("beforeend", n); else { W.appendChild(n); n.hidden = false; } } W.hidden = !W.childNodes.length; }
@@ -1110,7 +1174,7 @@ function renderCard() {
   if (st.kind === "pledge") body += (GB ? `<div id="plwho"><p class="muted">Завантаження списку групи…</p></div>` : `<div class="fgrid"><div class="fld"><label for="pl-name">Прізвище та ім'я</label><input type="text" id="pl-name" data-k=":st:name"></div><div class="fld"><label for="pl-group">Група</label><input type="text" id="pl-group" data-k=":st:group"></div><div class="fld"><label for="pl-num">№ у списку</label><input type="number" id="pl-num" data-k=":st:num" min="1" max="60"${pledged() ? " disabled" : ""}></div></div>`) + `
     <p class="muted" style="font-size:13px">Номер у списку визначає ваш варіант: масиви в запитаннях у кожного свої. Після підтвердження номер змінити не можна.</p>
     <label class="radio"><input type="checkbox" id="pl-ok"${pledged() ? " checked disabled" : ""}> Я зобов'язуюся виконувати етапи рівня 1 без ШІ, а на етапах рівня 2 використовувати ШІ лише допоміжно і декларувати це у звіті.</label>`;
-  if (st.kind === "variant") { const n = +field(":st:num"), v = DATA.variants.find((x) => n > 0 && x.mod === n % 3);
+  if (st.kind === "variant") { const n = +field(":st:num"), v = DATA.variants.find((x) => n > 0 && x.mod === n % (DATA.variant_mod || 3));
     body += `<p>${v ? `Ваш варіант (№ ${n}): <b>${esc(texPlain(v.text))}</b>` : "Вкажіть номер у списку на першому етапі."}</p><textarea rows="7" data-k=":variant" placeholder="Постановка, що зроблено, що виміряно, висновок"></textarea>`; }
   if (lock) body += `<div class="card warn"><p><b>Цей етап виконується на занятті.</b> Введіть код заняття, який оголосить викладач на початку пари.</p><div class="row"><input type="text" id="sess-code" inputmode="numeric" maxlength="6" placeholder="код" style="max-width:120px" aria-label="Код заняття"><button class="btn primary" type="button" id="sess-go">Відкрити</button></div></div>`;
   else if (needPledge) body += `<div class="card warn"><p>Спершу підтвердьте правила роботи — перший етап аудиторії.</p></div>`;
@@ -1124,7 +1188,7 @@ function renderCard() {
       ${st.kind === "read" && s !== "done" ? `<button class="btn primary" type="button" id="gread">Прочитав(ла)</button>` : ""}
       ${st.kind === "checkpoint" ? `<button class="btn primary" type="button" id="gshow">Показати викладачеві</button>` : ""}
       ${G.cur < n - 1 ? `<button class="btn${s === "done" || allOk ? " primary" : ""}" type="button" id="gnext">Далі →</button>` : ""}</div>
-    <div class="glinks"><button class="lnk" type="button" id="gfull">Повний текст ЛР</button> · <a href="book/ch01.html" target="_blank">Розділ 1 посібника</a></div>`;
+    <div class="glinks"><button class="lnk" type="button" id="gfull">Повний текст ЛР</button> · <a href="book/ch${String(DATA.chapter || 1).padStart(2, "0")}.html" target="_blank">Розділ ${esc(DATA.chapter || "1")} посібника</a></div>`;
   if (st.quiz && !lock && !needPledge) $("gqslot").appendChild(quizForm(st));
   if (st.kind === "pledge" && GB) renderWho();
   $("gcard").querySelectorAll("[data-k]").forEach((el) => bindInput(el, el.dataset.k));
@@ -1220,7 +1284,7 @@ function initGuide() {
 // ======================================================================== startup
 async function main() {
   const id = decodeURIComponent(location.hash.slice(1).split("&")[0]) || new URLSearchParams(location.search).get("lab") || "1-01";
-  try { DATA = await (await fetch(BASE + "labs/" + id + ".json?v=528d32b6")).json(); }
+  try { DATA = await (await fetch(BASE + "labs/" + id + ".json?v=e6c63a73")).json(); }
   catch (e) { $("h1").textContent = "Лабораторну " + id + " не знайдено"; setStatus("Немає даних лабораторної", "err"); return; }
   KEY = "asd-lab-" + DATA.lab;
   document.title = `ЛР ${DATA.lab} · ${DATA.title}`;
