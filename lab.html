@@ -1284,7 +1284,7 @@ function initGuide() {
 // ======================================================================== startup
 async function main() {
   const id = decodeURIComponent(location.hash.slice(1).split("&")[0]) || new URLSearchParams(location.search).get("lab") || "1-01";
-  try { DATA = await (await fetch(BASE + "labs/" + id + ".json?v=dd543df1")).json(); }
+  try { DATA = await (await fetch(BASE + "labs/" + id + ".json?v=1e37f297")).json(); }
   catch (e) { $("h1").textContent = "Лабораторну " + id + " не знайдено"; setStatus("Немає даних лабораторної", "err"); return; }
   KEY = "asd-lab-" + DATA.lab;
   document.title = `ЛР ${DATA.lab} · ${DATA.title}`;
