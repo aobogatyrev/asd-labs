@@ -212,6 +212,7 @@ pre.pseudo { margin: 2px 0; padding: 10px 12px; background: var(--code-bg); bord
 .gres:empty { display: none; }
 
 .badges { gap: 6px; } .badge.kind { background: var(--gutter); color: var(--ink); } .badge.lvl1 { background: var(--bad-soft); color: var(--bad); } .badge.lvl2 { background: var(--warn-soft); color: var(--warn); } .badge.pts { background: var(--ok-soft); color: var(--ok); }
+.badge.role { background: var(--accent); color: #fff; margin-left: 6px; vertical-align: 2px; }
 .gtests { padding: 10px 14px; font-size: 13.5px; border-top: 1px solid var(--line); } .gtests ol { margin: 6px 0 0; padding-left: 22px; } .gtests li { margin: 2px 0; }
 .gbookbox .btabs { display: flex; gap: 6px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 #gwork[hidden] { display: none !important; }
@@ -776,7 +777,7 @@ async function makeReport() {
   const benches = DATA.benches.filter((b) => RES.benches[b.id]).map((b) => ({ id: b.id, label: b.label, csv: b.csv, current: RES.benches[b.id].hash === codeHash(b.files), ...RES.benches[b.id] }));
   const tests = DATA.tests.map((t) => ({ id: t.id, make: t.make, ...RES.tests[t.id] }));
   const J = { format: "asd-lab-report", version: 1, env: DATA.env, lab: DATA.lab, title: DATA.title,
-    student: { name, group, num: field(":st:num") }, created: now.toISOString(), ua: navigator.userAgent, compiler: "xcc-wasm 0.1.0 (" + MODES[mode] + ")",
+    student: Object.assign({ name, group, num: field(":st:num") }, field(":st:role") ? { role: field(":st:role") } : {}), created: now.toISOString(), ua: navigator.userAgent, compiler: "xcc-wasm 0.1.0 (" + MODES[mode] + ")",
     files, hash: codeHash(DATA.files.map((f) => f.name)), tests, benches, answers: A, hypotheses: hyps,
     route: DATA.route && G.on ? { points: totals(), variant: VI(), pledge: field(":pledge"),
       sessions: Object.keys(localStorage).filter((k) => k.startsWith(KEY + ":sess:")).map((k) => Object.assign({ date: k.slice((KEY + ":sess:").length) }, JSON.parse(localStorage.getItem(k) || "{}"))),
@@ -786,7 +787,7 @@ async function makeReport() {
   const E = (s) => esc(s || "");
   const ans = (s) => s && s.trim() ? `<div class="a">${E(s)}</div>` : `<div class="a empty">немає відповіді</div>`;
   let h = `<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ЛР ${E(DATA.lab)} · ${E(name)}</title><style>${REPORT_CSS}</style></head><body>`;
-  h += `<h1>Лабораторна робота ${E(DATA.lab)} — ${E(DATA.title)}</h1><p class="meta">${E(name)} · група ${E(group)} · № у списку ${E(field(":st:num")) || "—"} · ${now.toLocaleString("uk-UA")}<br>Звіт сформовано в лабораторному середовищі АСД ${E(DATA.env)} (компілятор xcc у браузері). Відбиток коду: <code>${J.hash}</code></p>`;
+  h += `<h1>Лабораторна робота ${E(DATA.lab)} — ${E(DATA.title)}</h1><p class="meta">${E(name)}${field(":st:role") ? " (" + E(field(":st:role")) + ")" : ""} · група ${E(group)} · № у списку ${E(field(":st:num")) || "—"} · ${now.toLocaleString("uk-UA")}<br>Звіт сформовано в лабораторному середовищі АСД ${E(DATA.env)} (компілятор xcc у браузері). Відбиток коду: <code>${J.hash}</code></p>`;
   h += `<h2>1. Тести</h2>`;
   for (const t of tests) {
     if (!t.t) { h += `<p><b>${E(t.make)}</b>: не запускались</p>`; continue; }
@@ -834,7 +835,7 @@ async function restoreFromReport(e) {
   for (const x of J.files) if (eds[x.name]) eds[x.name].setValue(x.code);
   for (const a of J.answers) save(":ans:" + a.id, a.answer);
   for (const x of J.hypotheses) { save(":hyp:" + x.id, x.verdict); save(":hypw:" + x.id, x.why); }
-  save(":st:name", J.student.name); save(":st:group", J.student.group); save(":st:num", J.student.num || "");
+  save(":st:name", J.student.name); save(":st:group", J.student.group); save(":st:num", J.student.num || ""); save(":st:role", J.student.role || "");
   save(":variant", J.variant); save(":fail", J.fail); save(":ai:mode", J.ai.mode); save(":ai:text", J.ai.text);
   if (J.history) { HIST = J.history.concat(HIST); saveJ(":hist", HIST); }
   location.reload();
@@ -855,6 +856,8 @@ const GB = (() => {
 })();
 function devId() { try { let d = localStorage.getItem("asd-dev"); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem("asd-dev", d); } return d; } catch (e) { return ""; } }
 let ROSTER = null, rosterTried = false;
+// роль зі списку групи (4-й стовпчик таблиці «Студенти»): «викладач» — аспірант чи інший викладач, що проходить ЛР для перевірки
+const roleBadge = () => field(":st:role") ? ` <span class="badge role">${esc(field(":st:role"))}</span>` : "";
 async function gbRoster() {
   if (!GB) return null; if (ROSTER || rosterTried) return ROSTER;
   rosterTried = true;
@@ -865,7 +868,7 @@ let gbTimer = null;
 function gbSend(why) {
   if (!GB || !G.on || !pledged()) return;
   const T = totals(), r2 = (x) => Math.round(x * 100) / 100;
-  const body = { k: GB.k, lab: DATA.lab, g: field(":st:group").trim(), n: +field(":st:num"), name: field(":st:name").trim(), cls: r2(T.cls), home: r2(T.home), dev: devId(), why };
+  const body = { k: GB.k, lab: DATA.lab, g: field(":st:group").trim(), n: +field(":st:num"), name: field(":st:name").trim(), role: field(":st:role"), cls: r2(T.cls), home: r2(T.home), dev: devId(), why };
   const sig = [body.cls, body.home, body.g, body.n].join("|");
   if (why === "auto" && sig === field(":gb:sig")) return;
   clearTimeout(gbTimer);
@@ -1217,7 +1220,7 @@ function renderCard() {
 async function renderWho() {
   const box = $("plwho"); if (!box) return;
   const L = await gbRoster(); if (!$("plwho")) return;
-  if (pledged()) { box.innerHTML = `<p><b>${esc(field(":st:name"))}</b> · група ${esc(field(":st:group"))} · № ${esc(field(":st:num"))}</p>`; return; }
+  if (pledged()) { box.innerHTML = `<p><b>${esc(field(":st:name"))}</b>${roleBadge()} · група ${esc(field(":st:group"))} · № ${esc(field(":st:num"))}</p>`; return; }
   if (!L) {
     box.innerHTML = `<p class="muted" style="font-size:13px">Список групи не завантажився — введіть дані вручну.</p><div class="fgrid"><div class="fld"><label for="pl-name">Прізвище та ім'я</label><input type="text" id="pl-name" data-k=":st:name"></div><div class="fld"><label for="pl-group">Група</label><input type="text" id="pl-group" data-k=":st:group"></div><div class="fld"><label for="pl-num">№ у списку</label><input type="number" id="pl-num" data-k=":st:num" min="1" max="60"></div></div>`;
     box.querySelectorAll("[data-k]").forEach((el) => bindInput(el, el.dataset.k)); return;
@@ -1229,12 +1232,12 @@ async function renderWho() {
   const fill = () => {
     const xs = L.filter((x) => x.g === sg.value).sort((a, b) => a.n - b.n);
     ss.disabled = !xs.length;
-    ss.innerHTML = `<option value="">${xs.length ? "оберіть себе" : "спершу оберіть групу"}</option>` + xs.map((x) => `<option value="${x.n}">${x.n}. ${esc(x.name)}</option>`).join("");
+    ss.innerHTML = `<option value="">${xs.length ? "оберіть себе" : "спершу оберіть групу"}</option>` + xs.map((x) => `<option value="${x.n}">${x.n}. ${esc(x.name)}${x.role ? " · " + esc(x.role) : ""}</option>`).join("");
     const cur = xs.find((x) => x.g === field(":st:group") && String(x.n) === field(":st:num")); if (cur) ss.value = String(cur.n);
   };
   sg.value = groups.includes(field(":st:group")) ? field(":st:group") : ""; fill();
-  sg.onchange = () => { save(":st:group", sg.value); save(":st:num", ""); save(":st:name", ""); fill(); };
-  ss.onchange = () => { const x = L.find((y) => y.g === sg.value && String(y.n) === ss.value); save(":st:num", x ? String(x.n) : ""); save(":st:name", x ? x.name : ""); save(":st:group", sg.value); };
+  sg.onchange = () => { save(":st:group", sg.value); save(":st:num", ""); save(":st:name", ""); save(":st:role", ""); fill(); };
+  ss.onchange = () => { const x = L.find((y) => y.g === sg.value && String(y.n) === ss.value); save(":st:num", x ? String(x.n) : ""); save(":st:name", x ? x.name : ""); save(":st:role", x && x.role ? x.role : ""); save(":st:group", sg.value); };
 }
 function alertCard(t) { const s = $("gqslot"); if (s) s.innerHTML = `<div class="card bad"><p>${esc(t)}</p></div>`; }
 function renderCheckpoint(el) {
@@ -1245,7 +1248,7 @@ function showTeacher() {
   const xs = R().filter((x) => x.part === "class" && x.pts), ok = xs.filter(stepDone).length, T = totals();
   const name = field(":st:name").trim(), ss = session();
   const ov = document.createElement("div"); ov.className = "overlay"; ov.setAttribute("role", "dialog");
-  ov.innerHTML = `<div class="in"><div class="eyebrow">ЛР ${esc(DATA.lab)} · чекпоінт аудиторної частини</div><h2>${name ? esc(name) : "Ім'я не вказано"}${field(":st:group") ? " · " + esc(field(":st:group")) : ""}${field(":st:num") ? " · № " + esc(field(":st:num")) : ""}</h2>
+  ov.innerHTML = `<div class="in"><div class="eyebrow">ЛР ${esc(DATA.lab)} · чекпоінт аудиторної частини</div><h2>${name ? esc(name) : "Ім'я не вказано"}${roleBadge()}${field(":st:group") ? " · " + esc(field(":st:group")) : ""}${field(":st:num") ? " · № " + esc(field(":st:num")) : ""}</h2>
     <p class="summary ${ok === xs.length ? "ok" : "bad"}">Виконано ${ok} з ${xs.length} етапів · ${fmtPts(T.cls)} з ${T.clsMax} б.</p>
     <ul class="big">${xs.map((x) => `<li>${stepDone(x) ? "✓" : "○"} ${esc(x.title)}${stepDone(x) ? ` <span class="muted">— ${hhmm(field(":donet:" + x.id))}, ${fmtPts(stepPts(x))} б.</span>` : ""}</li>`).join("")}</ul>
     <p class="muted">Код заняття: ${ss ? esc(ss.code) + " (" + hhmm(ss.t) + ")" : "не введено"} · відбиток коду: <code>${codeHash(DATA.files.map((f) => f.name))}</code> · ${new Date().toLocaleString("uk-UA")}</p>
