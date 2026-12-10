@@ -372,6 +372,38 @@ const eds = {}; let active = null;
 const cmOpts = { mode: "text/x-csrc", lineNumbers: true, indentUnit: 4, tabSize: 4, indentWithTabs: false, matchBrackets: true,
   extraKeys: { Tab: (cm) => cm.replaceSelection("    ") } };
 function saveCode() { for (const n in eds) save(":code:" + n, eds[n].getValue()); }
+// ---- історія коду: різниці рядків (s — перший змінений рядок, d — скільки видалено, a — нові рядки)
+// знімок кожні 15 с, перед перевіркою і тестами, при виході з вкладки; у звіті — для перегляду на захисті
+let CH = null, CHL = {};
+function chApply(text, e) { const L = text.split("\n"); L.splice(e.s, e.d, ...e.a); return L.join("\n"); }
+function chDiff(a, b) {
+  const A = a.split("\n"), B = b.split("\n"); let s = 0; while (s < A.length && s < B.length && A[s] === B[s]) s++;
+  let e = 0; while (e < A.length - s && e < B.length - s && A[A.length - 1 - e] === B[B.length - 1 - e]) e++;
+  return { s, d: A.length - s - e, a: B.slice(s, B.length - e) };
+}
+function chInit() {
+  const raw = load(":chist", null); CH = []; try { CH = JSON.parse(raw || "[]") || []; } catch (e) {}
+  CHL = {}; for (const f of DATA.files) CHL[f.name] = f.stub;
+  for (const e of CH) CHL[e.f] = e.base !== undefined ? e.base : chApply(CHL[e.f], e);
+  if (raw === null) { const t = new Date().toISOString();   // історія починається вперше: уже написане — як початковий стан
+    for (const f of DATA.files) { const cur = eds[f.name].getValue(); if (cur !== f.stub) { CH.push({ t, f: f.name, base: cur, pre: 1 }); CHL[f.name] = cur; } }
+    saveJ(":chist", CH); }
+}
+function chFold() {   // понад 1500 знімків: найстаріші 500 зливаються в початковий стан
+  const st = {}; for (const f of DATA.files) st[f.name] = f.stub;
+  for (const e of CH.slice(0, 500)) st[e.f] = e.base !== undefined ? e.base : chApply(st[e.f], e);
+  const t = CH[499].t; CH = DATA.files.filter((f) => st[f.name] !== f.stub).map((f) => ({ t, f: f.name, base: st[f.name], fold: 1 })).concat(CH.slice(500));
+}
+function snapCode(why) {
+  if (!CH) return;
+  if (window.G && G.mini) G.mini.flush();
+  const t = new Date().toISOString(); let ch = false;
+  for (const f of DATA.files) {
+    const cur = eds[f.name].getValue(); if (cur === CHL[f.name]) continue;
+    CH.push(Object.assign({ t, f: f.name }, chDiff(CHL[f.name], cur), why ? { w: why } : {})); CHL[f.name] = cur; ch = true;
+  }
+  if (ch) { if (CH.length > 1500) chFold(); saveJ(":chist", CH); }
+}
 function markTodos(ed) { for (let i = 0; i < ed.lineCount(); i++) { if (/^\s*\/\/\s*ваш код/.test(ed.getLine(i))) ed.addLineClass(i, "background", "todoline"); else ed.removeLineClass(i, "background", "todoline"); } }
 function showFile(name) {
   active = name;
@@ -530,7 +562,7 @@ function parseTests(out, parser) {
   return groups;
 }
 async function runTests(target, quiet) {
-  saveCode();
+  snapCode("test"); saveCode();
   setBusy(true); if (!quiet) showTab("tests");
   const P = $("p-tests"); if (!quiet) P.innerHTML = `<p class="muted">Збираємо і запускаємо: ${esc(target.make)}…</p>`;
   const hash = codeHash(target.files);
@@ -770,6 +802,7 @@ async function makeReport() {
   msg.innerHTML = `<p class="muted">Запускаємо тести для фінальної версії коду…</p>`;
   for (const t of DATA.tests) await runTests(t, true);
   renderChecklist();
+  snapCode("report");
   const now = new Date();
   const files = DATA.files.map((f) => ({ name: f.name, code: codeOf(f.name), changed: codeOf(f.name) !== f.stub }));
   const A = answersState();
@@ -779,11 +812,12 @@ async function makeReport() {
   const J = { format: "asd-lab-report", version: 1, env: DATA.env, lab: DATA.lab, title: DATA.title,
     student: Object.assign({ name, group, num: field(":st:num") }, field(":st:role") ? { role: field(":st:role") } : {}), created: now.toISOString(), ua: navigator.userAgent, compiler: "xcc-wasm 0.1.0 (" + MODES[mode] + ")",
     files, hash: codeHash(DATA.files.map((f) => f.name)), tests, benches, answers: A, hypotheses: hyps,
-    route: DATA.route && G.on ? { points: totals(), variant: VI(), pledge: field(":pledge"), remote: REMOTE,
+    route: DATA.route && G.on ? { points: totals(), variant: VI(), pledge: field(":pledge"), remote: REMOTE, due: DUE && DUE.due ? new Date(DUE.due).toISOString() : "",
       sessions: Object.keys(localStorage).filter((k) => k.startsWith(KEY + ":sess:")).map((k) => Object.assign({ date: k.slice((KEY + ":sess:").length) }, JSON.parse(localStorage.getItem(k) || "{}"))),
       steps: R().map((x) => ({ id: x.id, title: x.title, part: x.part, pts: x.pts || 0, got: stepPts(x), done: stepDone(x), tries: +field(":tries:" + x.id), at: field(":donet:" + x.id) })),
       quiz: R().flatMap((x) => (x.quiz || []).map((q) => ({ id: q.id, answer: qAns(q), ok: qOk(q), attempt: +field(":qat:" + q.id) || null, tries: +field(":qtr:" + q.id) }))) } : null,
-    variant: field(":variant"), fail: field(":fail"), ai: { mode: field(":ai:mode"), text: field(":ai:text") }, example: exEd ? exEd.getValue() : "", history: HIST };
+    variant: field(":variant"), fail: field(":fail"), ai: { mode: field(":ai:mode"), text: field(":ai:text") }, example: exEd ? exEd.getValue() : "", history: HIST,
+    codehist: CH ? { stub: Object.fromEntries(DATA.files.map((f) => [f.name, f.stub])), h: CH } : null };
   const E = (s) => esc(s || "");
   const ans = (s) => s && s.trim() ? `<div class="a">${E(s)}</div>` : `<div class="a empty">немає відповіді</div>`;
   let h = `<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ЛР ${E(DATA.lab)} · ${E(name)}</title><style>${REPORT_CSS}</style></head><body>`;
@@ -836,6 +870,8 @@ async function restoreFromReport(e) {
   for (const a of J.answers) save(":ans:" + a.id, a.answer);
   for (const x of J.hypotheses) { save(":hyp:" + x.id, x.verdict); save(":hypw:" + x.id, x.why); }
   save(":st:name", J.student.name); save(":st:group", J.student.group); save(":st:num", J.student.num || ""); save(":st:role", J.student.role || "");
+  if (J.route && J.route.variant) save(":vi", String(J.route.variant));
+  if (J.codehist && J.codehist.h) save(":chist", JSON.stringify(J.codehist.h));
   save(":variant", J.variant); save(":fail", J.fail); save(":ai:mode", J.ai.mode); save(":ai:text", J.ai.text);
   if (J.history) { HIST = J.history.concat(HIST); saveJ(":hist", HIST); }
   location.reload();
@@ -876,10 +912,10 @@ function gbSend(why) {
     const txt = JSON.stringify(body);
     try {
       const j = await (await fetch(GB.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: txt })).json();
-      if (!j.ok) throw new Error(j.error === "key" ? "неправильний ключ курсу в посиланні" : (j.error || "помилка таблиці"));
+      if (!j.ok) throw new Error(j.error === "key" ? "неправильний ключ курсу в посиланні" : j.error === "late" ? "строк виконання минув — у таблиці не враховано" : (j.error || "помилка таблиці"));
       save(":gb:ok", "1");
     } catch (e) {
-      if (/ключ|таблиці/.test(String(e.message))) { save(":gb:err", e.message); gbStatus(); return; }
+      if (/ключ|таблиці|строк/.test(String(e.message))) { save(":gb:err", e.message); gbStatus(); return; }
       // відповідь не прочиталася (мережа або CORS): надсилаємо без підтвердження
       try { await fetch(GB.url, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: txt }); save(":gb:ok", "0"); }
       catch (e2) { save(":gb:err", "немає зв'язку"); gbStatus(); return; }
@@ -907,7 +943,7 @@ const R = () => DATA.route.steps;
 const REMOTE = true;
 const PART = { class: REMOTE ? "основна частина" : "в аудиторії", home: "удома", extra: "додатково", variant: "«відмінно»", report: "здача" };
 const KIND = { pledge: "Правила", read: "Читання", quiz: "Запитання", code: "Код", bench: "Стенд", checkpoint: "Чекпоінт", extra: "Код", variant: "Варіант", report: "Звіт" };
-const GROUPS = [["class", "Аудиторія"], ["home", "Удома"], ["extra", "Додатково"], ["report", "Здача"]];
+const GROUPS = [["class", REMOTE ? "Основна частина" : "Аудиторія"], ["home", "Удома"], ["extra", "Додатково"], ["report", "Здача"]];
 const grpOf = (st) => st.part === "variant" ? "extra" : st.part;
 const hhmm = (iso) => iso ? new Date(iso).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" }) : "";
 const fmtPts = (x) => (Math.round(x * 100) / 100).toLocaleString("uk-UA", { maximumFractionDigits: 2 });
@@ -923,7 +959,11 @@ function rememberGroups(test, res) {
 }
 function codeOk(st) { return st.fprefix && st.fprefix.length ? field(":sok:" + st.id) === "1" : (st.groups || [st.group]).every((g) => groupOk(g)); }
 // ---- варіант студента: номер у списку → 1…NVAR (0 — без номера) ----
-function VI() { const n = parseInt(field(":st:num"), 10); return n > 0 ? ((n - 1) % (DATA.route.nvar || 20)) + 1 : 0; }
+const gnorm = (s) => String(s || "").trim().toUpperCase().replace(/\s+/g, "");
+// варіант визначають група і номер (з 11.12.2026; зберігається при підтвердженні правил).
+// Хто підтвердив правила раніше, лишається на старому правилі (лише номер), щоб варіант не змінився посеред роботи.
+function VI() { const s0 = +field(":vi"); if (s0 > 0) return s0; const n = parseInt(field(":st:num"), 10); if (!(n > 0)) return 0; const N = DATA.route.nvar || 20;
+  return pledged() ? ((n - 1) % N) + 1 : (parseInt(fnv(gnorm(field(":st:group")) + "|" + n), 16) % N) + 1; }
 function qv(q) { return q.v.length === 1 ? [q.v[0], 0] : [q.v[VI()], VI()]; }
 // ---- quiz ----
 function qNorm(q, v) {
@@ -940,6 +980,20 @@ function quizFrac(st) { const qs = st.quiz || []; return qs.length ? qs.reduce((
 function session() { try { const s = JSON.parse(field(":sess:" + today()) || "null"); return s && s.code ? s : null; } catch (e) { return null; } }
 const locked = (st) => !REMOTE && st.session && !session();
 const pledged = () => !!field(":pledge");
+// ---- строк виконання: аркуш «Розклад» у таблиці викладача (дата видачі + 3 дні або індивідуальний строк).
+// Після строку етапи не перевіряються; час — за годинником сервера Google (skew), а не комп'ютера студента.
+let DUE = null; try { DUE = JSON.parse(localStorage.getItem("asd-lab-" + (location.hash.slice(1).split("&")[0] || "") + ":due") || "null"); } catch (e) {}
+async function dueFetch() {
+  if (!GB || !pledged()) return false;
+  try {
+    const r = await (await fetch(`${GB.url}?a=due&k=${encodeURIComponent(GB.k)}&lab=${encodeURIComponent(DATA.lab)}&g=${encodeURIComponent(field(":st:group"))}&n=${+field(":st:num")}`)).json();
+    if (r.error || !r.now) return false;
+    DUE = { due: r.due ? Date.parse(r.due) : null, skew: Date.parse(r.now) - Date.now() }; save(":due", JSON.stringify(DUE)); return true;
+  } catch (e) { return false; }
+}
+const isLate = () => !!(DUE && DUE.due && Date.now() + (DUE.skew || 0) > DUE.due);
+const closed = (st) => isLate() && ["quiz", "code", "bench"].includes(st.kind) && !stepDone(st);
+const dueTxt = () => DUE && DUE.due ? new Date(DUE.due).toLocaleString("uk-UA", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
 // ---- статус і бали ----
 function benchOk(st) { return field(":bok:" + st.id) === "1"; }
 function stepDone(st) {
@@ -980,7 +1034,7 @@ function renderTrack() {
   $("track").innerHTML = html;
   $("track").querySelectorAll("button").forEach((b) => b.onclick = () => go(+b.dataset.i));
   const T = totals();
-  $("gsum").innerHTML = `Бали (попередньо): <b>${fmtPts(T.cls + T.home)} з ${fmtPts(T.clsMax + T.homeMax)}</b> <span class="muted">· ${REMOTE ? "основна частина" : "аудиторія"} ${fmtPts(T.cls)} з ${T.clsMax} · удома ${fmtPts(T.home)} з ${T.homeMax} · захист ${T.defense} — ${REMOTE ? "на онлайн-зустрічі" : "на занятті"}; остаточні бали — після захисту</span><span id="gbstat" class="gbst"></span>`;
+  $("gsum").innerHTML = `Бали (попередньо): <b>${fmtPts(T.cls + T.home)} з ${fmtPts(T.clsMax + T.homeMax)}</b> <span class="muted">· ${REMOTE ? "основна частина" : "аудиторія"} ${fmtPts(T.cls)} з ${T.clsMax} · удома ${fmtPts(T.home)} з ${T.homeMax} · захист ${T.defense} — ${REMOTE ? "на онлайн-зустрічі" : "на занятті"}; остаточні бали — після захисту${DUE && DUE.due ? ` · <b${isLate() ? ' class="bad"' : ""}>строк: до ${esc(dueTxt())}${isLate() ? " (минув)" : ""}</b>` : ""}</span><span id="gbstat" class="gbst"></span>`;
   gbStatus(); gbSend("auto");
 }
 // ---- матеріал праворуч ----
@@ -1169,7 +1223,8 @@ function renderCard() {
   const st = R()[G.cur], s = stepState2(st), n = R().length;
   const [k, m] = posInPart(G.cur);
   const lock = locked(st), needPledge = !pledged() && st.kind !== "pledge" && (st.level === 1 || st.quiz);
-  const hasCheck = ["quiz", "code", "bench"].includes(st.kind) && !lock && !needPledge;
+  const cl = closed(st);
+  const hasCheck = ["quiz", "code", "bench"].includes(st.kind) && !lock && !needPledge && !cl;
   const allOk = st.quiz && st.quiz.length && st.quiz.every(qOk) && (st.kind !== "bench" || benchOk(st));
   const tries = +field(":tries:" + st.id);
   const stline = s === "done" ? `<div class="gstate ok">✓ Виконано${field(":donet:" + st.id) ? " о " + hhmm(field(":donet:" + st.id)) : ""}${st.pts ? ` · ${fmtPts(stepPts(st))} з ${fmtPts(st.pts)} б.` : ""}</div>`
@@ -1177,12 +1232,13 @@ function renderCard() {
   const badges = `<span class="badge ${st.part}">${PART[st.part]} · ${k} з ${m}</span><span class="badge kind">${KIND[st.kind]}${st.session && !REMOTE ? " · на занятті" : ""}</span>${st.level ? `<span class="badge lvl${st.level}" title="Методичні рекомендації ЧНУ щодо ШІ, розділ 11">Рівень ${st.level}${st.level === 1 ? " · без ШІ" : " · ШІ допоміжно"}</span>` : ""}${st.pts ? `<span class="badge pts" title="Повний бал — з першої спроби, половина — з другої">${fmtPts(st.pts)} б.</span>` : ""}`;
   let body = st.text_html || "";
   if (st.kind === "pledge") body += (GB ? `<div id="plwho"><p class="muted">Завантаження списку групи…</p></div>` : `<div class="fgrid"><div class="fld"><label for="pl-name">Прізвище та ім'я</label><input type="text" id="pl-name" data-k=":st:name"></div><div class="fld"><label for="pl-group">Група</label><input type="text" id="pl-group" data-k=":st:group"></div><div class="fld"><label for="pl-num">№ у списку</label><input type="number" id="pl-num" data-k=":st:num" min="1" max="60"${pledged() ? " disabled" : ""}></div></div>`) + `
-    <p class="muted" style="font-size:13px">Номер у списку визначає ваш варіант: масиви в запитаннях у кожного свої. Після підтвердження номер змінити не можна.</p>
+    <p class="muted" style="font-size:13px">Група і номер у списку визначають ваш варіант: масиви в запитаннях у кожного свої. Після підтвердження змінити їх не можна.</p>
     <label class="radio"><input type="checkbox" id="pl-ok"${pledged() ? " checked disabled" : ""}> Я зобов'язуюся виконувати етапи рівня 1 без ШІ, а на етапах рівня 2 використовувати ШІ лише допоміжно і декларувати це у звіті.</label>`;
   if (st.kind === "variant") { const n = +field(":st:num"), v = DATA.variants.find((x) => n > 0 && x.mod === n % (DATA.variant_mod || 3));
     body += `<p>${v ? `Ваш варіант (№ ${n}): <b>${esc(texPlain(v.text))}</b>` : "Вкажіть номер у списку на першому етапі."}</p><textarea rows="7" data-k=":variant" placeholder="Постановка, що зроблено, що виміряно, висновок"></textarea>`; }
   if (lock) body += `<div class="card warn"><p><b>Цей етап виконується на занятті.</b> Введіть код заняття, який оголосить викладач на початку пари.</p><div class="row"><input type="text" id="sess-code" inputmode="numeric" maxlength="6" placeholder="код" style="max-width:120px" aria-label="Код заняття"><button class="btn primary" type="button" id="sess-go">Відкрити</button></div></div>`;
-  else if (needPledge) body += `<div class="card warn"><p>Спершу підтвердьте правила роботи — перший етап аудиторії.</p></div>`;
+  else if (cl) body += `<div class="card warn"><p><b>Строк виконання ЛР минув ${esc(dueTxt())}.</b> Етапи, виконані до строку, зараховано; решта не перевіряється.</p><p>Якщо вам завадила повітряна тривога, хвороба чи інша поважна причина, напишіть викладачеві: він може продовжити строк. Після цього оновіть сторінку.</p></div>`;
+  else if (needPledge) body += `<div class="card warn"><p>Спершу підтвердьте правила роботи — перший етап${REMOTE ? "" : " аудиторії"}.</p></div>`;
   $("gcard").innerHTML = `<div class="row badges">${badges}${st.task ? `<span class="muted" style="font-size:13px">задача ${esc(st.task)}</span>` : ""}</div>
     <h2>${esc(st.title)}</h2><div class="body">${body}</div>
     ${st.pseudo && !lock ? `<pre class="pseudo">${esc(st.pseudo)}</pre>` : ""}
@@ -1194,7 +1250,7 @@ function renderCard() {
       ${st.kind === "checkpoint" ? `<button class="btn primary" type="button" id="gshow">Показати викладачеві</button>` : ""}
       ${G.cur < n - 1 ? `<button class="btn${s === "done" || allOk ? " primary" : ""}" type="button" id="gnext">Далі →</button>` : ""}</div>
     <div class="glinks"><button class="lnk" type="button" id="gfull">Повний текст ЛР</button> · <a href="book/ch${String(DATA.chapter || 1).padStart(2, "0")}.html" target="_blank">Розділ ${esc(DATA.chapter || "1")} посібника</a></div>`;
-  if (st.quiz && !lock && !needPledge) $("gqslot").appendChild(quizForm(st));
+  if (st.quiz && !lock && !needPledge && !cl) $("gqslot").appendChild(quizForm(st));
   if (st.kind === "pledge" && GB) renderWho();
   $("gcard").querySelectorAll("[data-k]").forEach((el) => bindInput(el, el.dataset.k));
   $("gcard").querySelectorAll(".tex").forEach((el) => { try { katex.render(el.textContent, el, { throwOnError: false }); } catch (e) {} });
@@ -1204,11 +1260,11 @@ function renderCard() {
   on("gpledge", () => {
     if (!field(":st:name").trim() || !field(":st:group").trim() || !(+field(":st:num") > 0)) { alertCard("Вкажіть прізвище, ім'я, групу і номер у списку."); return; }
     if (!$("pl-ok").checked) { alertCard("Позначте зобов'язання."); return; }
-    save(":pledge", new Date().toISOString()); logRun("pledge", "", "variant " + VI()); syncStudentFields(); gbSend("pledge"); go(G.cur + 1);
+    save(":vi", String(VI())); save(":pledge", new Date().toISOString()); logRun("pledge", "", "variant " + VI()); dueFetch().then((ok) => { if (ok) { renderCard(); renderTrack(); } }); syncStudentFields(); gbSend("pledge"); go(G.cur + 1);
   });
   on("sess-go", () => { const c = ($("sess-code").value || "").trim(); if (!/^\d{4,6}$/.test(c)) { alertCard("Код — 4–6 цифр."); return; } save(":sess:" + today(), JSON.stringify({ code: c, t: new Date().toISOString() })); logRun("session", c, today()); go(G.cur); });
   on("gcheck", async () => {
-    save(":tried:" + st.id, "1");
+    save(":tried:" + st.id, "1"); snapCode("check");
     if (st.kind === "code") await runCodeStep(st);
     else if (st.kind === "bench") { await runBenchStep(st); if (st.quiz) checkQuiz(st); }
     else checkQuiz(st);
@@ -1221,7 +1277,7 @@ function renderCard() {
 // вибір себе зі списку групи (список — з таблиці викладача); якщо список не завантажився — ручне введення
 async function renderWho() {
   const box = $("plwho"); if (!box) return;
-  const L = await gbRoster(); if (!$("plwho")) return;
+  const L = await gbRoster(); if (!box.isConnected) return;
   if (pledged()) { box.innerHTML = `<p><b>${esc(field(":st:name"))}</b>${roleBadge()} · група ${esc(field(":st:group"))} · № ${esc(field(":st:num"))}</p>`; return; }
   if (!L) {
     box.innerHTML = `<p class="muted" style="font-size:13px">Список групи не завантажився — введіть дані вручну.</p><div class="fgrid"><div class="fld"><label for="pl-name">Прізвище та ім'я</label><input type="text" id="pl-name" data-k=":st:name"></div><div class="fld"><label for="pl-group">Група</label><input type="text" id="pl-group" data-k=":st:group"></div><div class="fld"><label for="pl-num">№ у списку</label><input type="number" id="pl-num" data-k=":st:num" min="1" max="60"></div></div>`;
@@ -1284,6 +1340,7 @@ function initGuide() {
   document.addEventListener("visibilitychange", () => { const st = R()[G.cur]; if (document.visibilityState === "hidden" && st && st.level === 1 && st.quiz && !stepDone(st)) logRun("away", st.id, ""); });
   syncStudentFields();
   go(+load(":gcur", "0") || 0);
+  dueFetch().then((ok) => { if (ok) { renderCard(); renderTrack(); } });
 }
 
 // ======================================================================== startup
@@ -1341,13 +1398,14 @@ async function main() {
   let armed = false;
   $("reset").onclick = () => { const b = $("reset"); if (!armed) { armed = true; b.textContent = `Так, стерти ${active}`; b.classList.add("danger"); setTimeout(() => { armed = false; b.textContent = "Скинути до заготовки"; b.classList.remove("danger"); }, 4000); return; }
     armed = false; b.textContent = "Скинути до заготовки"; b.classList.remove("danger"); eds[active].setValue(DATA.files.find((f) => f.name === active).stub); };
+  chInit(); setInterval(() => snapCode(), 15000);
   initGuide();
   setBusy(true);
   startCompiler();
 }
 window.addEventListener("hashchange", () => location.reload());
-addEventListener("pagehide", () => { try { saveCode(); } catch (e) {} });
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") try { saveCode(); } catch (e) {} });
+addEventListener("pagehide", () => { try { snapCode(); saveCode(); } catch (e) {} });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") try { snapCode(); saveCode(); } catch (e) {} });
 main();
 </script>
 </body>
