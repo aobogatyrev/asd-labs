@@ -779,7 +779,7 @@ async function makeReport() {
   const J = { format: "asd-lab-report", version: 1, env: DATA.env, lab: DATA.lab, title: DATA.title,
     student: Object.assign({ name, group, num: field(":st:num") }, field(":st:role") ? { role: field(":st:role") } : {}), created: now.toISOString(), ua: navigator.userAgent, compiler: "xcc-wasm 0.1.0 (" + MODES[mode] + ")",
     files, hash: codeHash(DATA.files.map((f) => f.name)), tests, benches, answers: A, hypotheses: hyps,
-    route: DATA.route && G.on ? { points: totals(), variant: VI(), pledge: field(":pledge"),
+    route: DATA.route && G.on ? { points: totals(), variant: VI(), pledge: field(":pledge"), remote: REMOTE,
       sessions: Object.keys(localStorage).filter((k) => k.startsWith(KEY + ":sess:")).map((k) => Object.assign({ date: k.slice((KEY + ":sess:").length) }, JSON.parse(localStorage.getItem(k) || "{}"))),
       steps: R().map((x) => ({ id: x.id, title: x.title, part: x.part, pts: x.pts || 0, got: stepPts(x), done: stepDone(x), tries: +field(":tries:" + x.id), at: field(":donet:" + x.id) })),
       quiz: R().flatMap((x) => (x.quiz || []).map((q) => ({ id: q.id, answer: qAns(q), ok: qOk(q), attempt: +field(":qat:" + q.id) || null, tries: +field(":qtr:" + q.id) }))) } : null,
@@ -903,7 +903,9 @@ function syncStudentFields() {
 // Праворуч — матеріал, ліворуч — завдання й відповідь. «Перевірити» перевіряє автоматично; «Далі» дозволяє пропустити.
 var G = { cur: 0, on: false, mini: null };
 const R = () => DATA.route.steps;
-const PART = { class: "в аудиторії", home: "удома", extra: "додатково", variant: "«відмінно»", report: "здача" };
+// Дистанційний режим: етапи «на занятті» відкриті без коду заняття; самостійність перевіряє захист (множник k).
+const REMOTE = true;
+const PART = { class: REMOTE ? "основна частина" : "в аудиторії", home: "удома", extra: "додатково", variant: "«відмінно»", report: "здача" };
 const KIND = { pledge: "Правила", read: "Читання", quiz: "Запитання", code: "Код", bench: "Стенд", checkpoint: "Чекпоінт", extra: "Код", variant: "Варіант", report: "Звіт" };
 const GROUPS = [["class", "Аудиторія"], ["home", "Удома"], ["extra", "Додатково"], ["report", "Здача"]];
 const grpOf = (st) => st.part === "variant" ? "extra" : st.part;
@@ -936,7 +938,7 @@ const qFactor = (q) => { if (!qOk(q)) return 0; const a = +field(":qat:" + q.id)
 function quizFrac(st) { const qs = st.quiz || []; return qs.length ? qs.reduce((s, q) => s + qFactor(q), 0) / qs.length : 1; }
 // ---- код заняття для етапів «на занятті» ----
 function session() { try { const s = JSON.parse(field(":sess:" + today()) || "null"); return s && s.code ? s : null; } catch (e) { return null; } }
-const locked = (st) => st.session && !session();
+const locked = (st) => !REMOTE && st.session && !session();
 const pledged = () => !!field(":pledge");
 // ---- статус і бали ----
 function benchOk(st) { return field(":bok:" + st.id) === "1"; }
@@ -978,7 +980,7 @@ function renderTrack() {
   $("track").innerHTML = html;
   $("track").querySelectorAll("button").forEach((b) => b.onclick = () => go(+b.dataset.i));
   const T = totals();
-  $("gsum").innerHTML = `Бали (попередньо): <b>${fmtPts(T.cls + T.home)} з ${fmtPts(T.clsMax + T.homeMax)}</b> <span class="muted">· аудиторія ${fmtPts(T.cls)} з ${T.clsMax} · удома ${fmtPts(T.home)} з ${T.homeMax} · захист ${T.defense} — на занятті; остаточні бали — після захисту</span><span id="gbstat" class="gbst"></span>`;
+  $("gsum").innerHTML = `Бали (попередньо): <b>${fmtPts(T.cls + T.home)} з ${fmtPts(T.clsMax + T.homeMax)}</b> <span class="muted">· ${REMOTE ? "основна частина" : "аудиторія"} ${fmtPts(T.cls)} з ${T.clsMax} · удома ${fmtPts(T.home)} з ${T.homeMax} · захист ${T.defense} — ${REMOTE ? "на онлайн-зустрічі" : "на занятті"}; остаточні бали — після захисту</span><span id="gbstat" class="gbst"></span>`;
   gbStatus(); gbSend("auto");
 }
 // ---- матеріал праворуч ----
@@ -1172,7 +1174,7 @@ function renderCard() {
   const tries = +field(":tries:" + st.id);
   const stline = s === "done" ? `<div class="gstate ok">✓ Виконано${field(":donet:" + st.id) ? " о " + hhmm(field(":donet:" + st.id)) : ""}${st.pts ? ` · ${fmtPts(stepPts(st))} з ${fmtPts(st.pts)} б.` : ""}</div>`
     : (st.quiz && tries) ? `<div class="gstate tried">Правильно ${st.quiz.filter(qOk).length} з ${st.quiz.length}${st.pts ? ` · ${fmtPts(stepPts(st))} з ${fmtPts(st.pts)} б.` : ""}</div>` : "";
-  const badges = `<span class="badge ${st.part}">${PART[st.part]} · ${k} з ${m}</span><span class="badge kind">${KIND[st.kind]}${st.session ? " · на занятті" : ""}</span>${st.level ? `<span class="badge lvl${st.level}" title="Методичні рекомендації ЧНУ щодо ШІ, розділ 11">Рівень ${st.level}${st.level === 1 ? " · без ШІ" : " · ШІ допоміжно"}</span>` : ""}${st.pts ? `<span class="badge pts" title="Повний бал — з першої спроби, половина — з другої">${fmtPts(st.pts)} б.</span>` : ""}`;
+  const badges = `<span class="badge ${st.part}">${PART[st.part]} · ${k} з ${m}</span><span class="badge kind">${KIND[st.kind]}${st.session && !REMOTE ? " · на занятті" : ""}</span>${st.level ? `<span class="badge lvl${st.level}" title="Методичні рекомендації ЧНУ щодо ШІ, розділ 11">Рівень ${st.level}${st.level === 1 ? " · без ШІ" : " · ШІ допоміжно"}</span>` : ""}${st.pts ? `<span class="badge pts" title="Повний бал — з першої спроби, половина — з другої">${fmtPts(st.pts)} б.</span>` : ""}`;
   let body = st.text_html || "";
   if (st.kind === "pledge") body += (GB ? `<div id="plwho"><p class="muted">Завантаження списку групи…</p></div>` : `<div class="fgrid"><div class="fld"><label for="pl-name">Прізвище та ім'я</label><input type="text" id="pl-name" data-k=":st:name"></div><div class="fld"><label for="pl-group">Група</label><input type="text" id="pl-group" data-k=":st:group"></div><div class="fld"><label for="pl-num">№ у списку</label><input type="number" id="pl-num" data-k=":st:num" min="1" max="60"${pledged() ? " disabled" : ""}></div></div>`) + `
     <p class="muted" style="font-size:13px">Номер у списку визначає ваш варіант: масиви в запитаннях у кожного свої. Після підтвердження номер змінити не можна.</p>
@@ -1242,16 +1244,16 @@ async function renderWho() {
 function alertCard(t) { const s = $("gqslot"); if (s) s.innerHTML = `<div class="card bad"><p>${esc(t)}</p></div>`; }
 function renderCheckpoint(el) {
   const xs = R().filter((x) => x.part === "class" && x.pts), T = totals();
-  el.innerHTML = `<p><b>Аудиторна частина: ${fmtPts(T.cls)} з ${T.clsMax} б. (попередньо)</b></p><ul class="check">${xs.map((x) => `<li class="${stepDone(x) ? "ok" : ""}">${esc(x.title)}${stepDone(x) ? ` — о ${hhmm(field(":donet:" + x.id))}, ${fmtPts(stepPts(x))} з ${fmtPts(x.pts)} б.` : ""}</li>`).join("")}</ul>`;
+  el.innerHTML = `<p><b>${REMOTE ? "Основна" : "Аудиторна"} частина: ${fmtPts(T.cls)} з ${T.clsMax} б. (попередньо)</b></p><ul class="check">${xs.map((x) => `<li class="${stepDone(x) ? "ok" : ""}">${esc(x.title)}${stepDone(x) ? ` — о ${hhmm(field(":donet:" + x.id))}, ${fmtPts(stepPts(x))} з ${fmtPts(x.pts)} б.` : ""}</li>`).join("")}</ul>`;
 }
 function showTeacher() {
   const xs = R().filter((x) => x.part === "class" && x.pts), ok = xs.filter(stepDone).length, T = totals();
   const name = field(":st:name").trim(), ss = session();
   const ov = document.createElement("div"); ov.className = "overlay"; ov.setAttribute("role", "dialog");
-  ov.innerHTML = `<div class="in"><div class="eyebrow">ЛР ${esc(DATA.lab)} · чекпоінт аудиторної частини</div><h2>${name ? esc(name) : "Ім'я не вказано"}${roleBadge()}${field(":st:group") ? " · " + esc(field(":st:group")) : ""}${field(":st:num") ? " · № " + esc(field(":st:num")) : ""}</h2>
+  ov.innerHTML = `<div class="in"><div class="eyebrow">ЛР ${esc(DATA.lab)} · чекпоінт ${REMOTE ? "основної" : "аудиторної"} частини</div><h2>${name ? esc(name) : "Ім'я не вказано"}${roleBadge()}${field(":st:group") ? " · " + esc(field(":st:group")) : ""}${field(":st:num") ? " · № " + esc(field(":st:num")) : ""}</h2>
     <p class="summary ${ok === xs.length ? "ok" : "bad"}">Виконано ${ok} з ${xs.length} етапів · ${fmtPts(T.cls)} з ${T.clsMax} б.</p>
     <ul class="big">${xs.map((x) => `<li>${stepDone(x) ? "✓" : "○"} ${esc(x.title)}${stepDone(x) ? ` <span class="muted">— ${hhmm(field(":donet:" + x.id))}, ${fmtPts(stepPts(x))} б.</span>` : ""}</li>`).join("")}</ul>
-    <p class="muted">Код заняття: ${ss ? esc(ss.code) + " (" + hhmm(ss.t) + ")" : "не введено"} · відбиток коду: <code>${codeHash(DATA.files.map((f) => f.name))}</code> · ${new Date().toLocaleString("uk-UA")}</p>
+    <p class="muted">${REMOTE ? "" : `Код заняття: ${ss ? esc(ss.code) + " (" + hhmm(ss.t) + ")" : "не введено"} · `}відбиток коду: <code>${codeHash(DATA.files.map((f) => f.name))}</code> · ${new Date().toLocaleString("uk-UA")}</p>
     <div class="row"><button class="btn primary" type="button" id="ovclose">Закрити</button></div></div>`;
   document.body.appendChild(ov); $("ovclose").onclick = () => ov.remove(); $("ovclose").focus();
 }
