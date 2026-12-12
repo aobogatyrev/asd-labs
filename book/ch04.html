@@ -106,7 +106,7 @@ body.embed .bar, body.embed nav.side { display: none; } body.embed .layout { dis
       <div class="eyebrow">Посібник «Алгоритми та структури даних»</div>
       <h1>Chapter 4 · Розділ 4 — Sorting · Сортування</h1>
       <p class="sub">Semester 1 · Lectures 1-08–1-10 · Labs 1-08–1-10 · Language: C</p>
-      <div class="draft"><b>Чернетка, версія 0.49.</b> Текст ще редагується; помилки й неточності — пишіть викладачеві. <a class="btn" href="pdf/%D0%A0%D0%BE%D0%B7%D0%B4%D1%96%D0%BB_4_v0.49.pdf" download>PDF для друку</a> <button class="btn" type="button" id="langbtn">Згорнути рамки перекладу</button></div>
+      <div class="draft"><b>Чернетка, версія 0.50.</b> Текст ще редагується; помилки й неточності — пишіть викладачеві. <a class="btn" href="pdf/%D0%A0%D0%BE%D0%B7%D0%B4%D1%96%D0%BB_4_v0.50.pdf" download>PDF для друку</a> <button class="btn" type="button" id="langbtn">Згорнути рамки перекладу</button></div>
     </header>
 <aside class="box how"><div class="bt">How to read this section · Як читати цей підрозділ</div><p>The theory (4.1–4.6) is written in Ukrainian; the definitions, the statements of the algorithms, short examples and the descriptions of the measurements are given in English in the <b>EN</b> boxes, so that you meet the standard English wording of every key idea. The pseudocode, the code and the tables are in English. The practical part — worked examples, tasks, three labs — is in Ukrainian. The code is in C. The chapter has three lectures and three labs: lecture 1-08 and <a href="../lab.html#1-08">Lab 1-08</a> — elementary sorts; lecture 1-09 and <a href="../lab.html#1-09">Lab 1-09</a> — merge sort and quicksort; lecture 1-10 and <a href="../lab.html#1-10">Lab 1-10</a> — the lower bound, linear-time sorts and stability.</p>
 <p>Теорію (4.1–4.6) написано українською; означення, формулювання алгоритмів, приклади й описи вимірювань подано англійською в рамках <b>EN</b>, щоб ви знали стандартне англійське формулювання кожної ключової ідеї. Псевдокод, код і таблиці — англійською. Практична частина — українською. Код — мовою C. У розділі три лекції і три лабораторні: лекція 1-08 і <a href="../lab.html#1-08">ЛР 1-08</a> — елементарні сортування; лекція 1-09 і <a href="../lab.html#1-09">ЛР 1-09</a> — сортування злиттям і швидке сортування; лекція 1-10 і <a href="../lab.html#1-10">ЛР 1-10</a> — нижня межа, лінійні сортування і стійкість.</p>
@@ -694,11 +694,13 @@ body.embed .bar, body.embed nav.side { display: none; } body.embed .layout { dis
 <span class="ln">5</span>       count[v] ← count[v] + 1
 <span class="ln">6</span>   s ← 1
 <span class="ln">7</span>   <span class="kw">for</span> v ← 0 <span class="kw">to</span> 255                    <span class="com">// count[v] ← where bucket v begins</span>
-<span class="ln">8</span>       t ← count[v];  count[v] ← s;  s ← s + t
-<span class="ln">9</span>   <span class="kw">for</span> j ← 1 <span class="kw">to</span> n                       <span class="com">// from the START: also stable</span>
-<span class="ln">10</span>      v ← ⌊A[j] / 256^d⌋ mod 256
-<span class="ln">11</span>      B[count[v]] ← A[j]
-<span class="ln">12</span>      count[v] ← count[v] + 1</code></pre></div>
+<span class="ln">8</span>       t ← count[v]
+<span class="ln">9</span>       count[v] ← s
+<span class="ln">10</span>      s ← s + t
+<span class="ln">11</span>  <span class="kw">for</span> j ← 1 <span class="kw">to</span> n                       <span class="com">// from the START: also stable</span>
+<span class="ln">12</span>      v ← ⌊A[j] / 256^d⌋ mod 256
+<span class="ln">13</span>      B[count[v]] ← A[j]
+<span class="ln">14</span>      count[v] ← count[v] + 1</code></pre></div>
 <p>Лістинг 4.6 — один прохід мовою C. Байт <span class="katex"><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span> ключа обчислюється зсувом: <code>(x &gt;&gt; shift) &amp; 255</code>, де <code>shift</code> = <span class="katex"><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord">8</span><span class="mord mathnormal">d</span></span></span></span>. Саму функцію <code>radix_sort_lsd</code> — рядки 1–4 RADIX-SORT-LSD — ви напишете в <a href="../lab.html#1-10">ЛР 1-10</a> (задача 4.14).</p>
 <p class="cap above">Listing 4.6 — One pass of radix sort in C (lab1-10/lsort.c)<br>Лістинг 4.6 — Один прохід порозрядного сортування мовою C</p>
 <div class="code "><button class="cp" type="button" aria-label="Копіювати код">Копіювати</button><pre><code><span class="com">// lsort.c (lab1-10) — one LSD pass: stable distribution src → dst by one byte.</span>
