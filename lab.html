@@ -902,7 +902,7 @@ async function gbRoster() {
 }
 let gbTimer = null;
 function gbSend(why) {
-  if (!GB || !G.on || !pledged()) return;
+  if (!GB || DATA.nogb || !G.on || !pledged()) return;
   const T = totals(), r2 = (x) => Math.round(x * 100) / 100;
   const body = { k: GB.k, lab: DATA.lab, g: field(":st:group").trim(), n: +field(":st:num"), name: field(":st:name").trim(), role: field(":st:role"), cls: r2(T.cls), home: r2(T.home), dev: devId(), why };
   const sig = [body.cls, body.home, body.g, body.n].join("|");
@@ -984,7 +984,7 @@ const pledged = () => !!field(":pledge");
 // Після строку етапи не перевіряються; час — за годинником сервера Google (skew), а не комп'ютера студента.
 let DUE = null; try { DUE = JSON.parse(localStorage.getItem("asd-lab-" + (location.hash.slice(1).split("&")[0] || "") + ":due") || "null"); } catch (e) {}
 async function dueFetch() {
-  if (!GB || !pledged()) return false;
+  if (!GB || DATA.nogb || !pledged()) return false;
   try {
     const r = await (await fetch(`${GB.url}?a=due&k=${encodeURIComponent(GB.k)}&lab=${encodeURIComponent(DATA.lab)}&g=${encodeURIComponent(field(":st:group"))}&n=${+field(":st:num")}`)).json();
     if (r.error || !r.now) return false;
@@ -1034,7 +1034,7 @@ function renderTrack() {
   $("track").innerHTML = html;
   $("track").querySelectorAll("button").forEach((b) => b.onclick = () => go(+b.dataset.i));
   const T = totals();
-  $("gsum").innerHTML = `Бали (попередньо): <b>${fmtPts(T.cls + T.home)} з ${fmtPts(T.clsMax + T.homeMax)}</b> <span class="muted">· ${REMOTE ? "основна частина" : "аудиторія"} ${fmtPts(T.cls)} з ${T.clsMax} · удома ${fmtPts(T.home)} з ${T.homeMax} · захист ${T.defense} — ${REMOTE ? "на онлайн-зустрічі" : "на занятті"}; остаточні бали — після захисту${DUE && DUE.due ? ` · <b${isLate() ? ' class="bad"' : ""}>строк: до ${esc(dueTxt())}${isLate() ? " (минув)" : ""}</b>` : ""}</span><span id="gbstat" class="gbst"></span>`;
+  if (DATA.nogb) $("gsum").innerHTML = `Контрольна «базова функція»: балів не додає, «зараховано» ставить викладач.`; else $("gsum").innerHTML = `Бали (попередньо): <b>${fmtPts(T.cls + T.home)} з ${fmtPts(T.clsMax + T.homeMax)}</b> <span class="muted">· ${REMOTE ? "основна частина" : "аудиторія"} ${fmtPts(T.cls)} з ${T.clsMax} · удома ${fmtPts(T.home)} з ${T.homeMax} · захист ${T.defense} — ${REMOTE ? "на онлайн-зустрічі" : "на занятті"}; остаточні бали — після захисту${DUE && DUE.due ? ` · <b${isLate() ? ' class="bad"' : ""}>строк: до ${esc(dueTxt())}${isLate() ? " (минув)" : ""}</b>` : ""}</span><span id="gbstat" class="gbst"></span>`;
   gbStatus(); gbSend("auto");
 }
 // ---- матеріал праворуч ----
@@ -1249,7 +1249,7 @@ function renderCard() {
       ${st.kind === "read" && s !== "done" ? `<button class="btn primary" type="button" id="gread">Прочитав(ла)</button>` : ""}
       ${st.kind === "checkpoint" ? `<button class="btn primary" type="button" id="gshow">Показати викладачеві</button>` : ""}
       ${G.cur < n - 1 ? `<button class="btn${s === "done" || allOk ? " primary" : ""}" type="button" id="gnext">Далі →</button>` : ""}</div>
-    <div class="glinks"><button class="lnk" type="button" id="gfull">Повний текст ЛР</button> · <a href="book/ch${String(DATA.chapter || 1).padStart(2, "0")}.html" target="_blank">Розділ ${esc(DATA.chapter || "1")} посібника</a></div>`;
+    <div class="glinks"${DATA.nogb ? " hidden" : ""}><button class="lnk" type="button" id="gfull">Повний текст ЛР</button> · <a href="book/ch${String(DATA.chapter || 1).padStart(2, "0")}.html" target="_blank">Розділ ${esc(DATA.chapter || "1")} посібника</a></div>`;
   if (st.quiz && !lock && !needPledge && !cl) $("gqslot").appendChild(quizForm(st));
   if (st.kind === "pledge" && GB) renderWho();
   $("gcard").querySelectorAll("[data-k]").forEach((el) => bindInput(el, el.dataset.k));
@@ -1299,6 +1299,8 @@ async function renderWho() {
 }
 function alertCard(t) { const s = $("gqslot"); if (s) s.innerHTML = `<div class="card bad"><p>${esc(t)}</p></div>`; }
 function renderCheckpoint(el) {
+  if (DATA.nogb) { const c = R().find((x) => x.kind === "code"), ok = c && codeOk(c), t = ok ? field(":donet:" + c.id) : "";
+    el.innerHTML = `<p class="summary ${ok ? "ok" : "bad"}">${ok ? `✓ Тести пройдено${t ? " о " + hhmm(t) : ""}` : "✗ Тести ще не пройдено"}</p><p class="muted">${esc(field(":st:name"))} · група ${esc(field(":st:group"))} · № ${esc(field(":st:num"))} · ${new Date().toLocaleString("uk-UA")}</p>`; return; }
   const xs = R().filter((x) => x.part === "class" && x.pts), T = totals();
   el.innerHTML = `<p><b>${REMOTE ? "Основна" : "Аудиторна"} частина: ${fmtPts(T.cls)} з ${T.clsMax} б. (попередньо)</b></p><ul class="check">${xs.map((x) => `<li class="${stepDone(x) ? "ok" : ""}">${esc(x.title)}${stepDone(x) ? ` — о ${hhmm(field(":donet:" + x.id))}, ${fmtPts(stepPts(x))} з ${fmtPts(x.pts)} б.` : ""}</li>`).join("")}</ul>`;
 }
@@ -1350,7 +1352,7 @@ async function main() {
   catch (e) { $("h1").textContent = "Лабораторну " + id + " не знайдено"; setStatus("Немає даних лабораторної", "err"); return; }
   KEY = "asd-lab-" + DATA.lab;
   document.title = `ЛР ${DATA.lab} · ${DATA.title}`;
-  $("labid").textContent = DATA.lab; $("h1").textContent = DATA.title; $("topic").textContent = DATA.subtitle || DATA.topic;
+  $("labid").textContent = DATA.lab; if (DATA.nogb) $("labid").previousSibling.textContent = " · Алгоритми та структури даних · контрольна "; $("h1").textContent = DATA.title; $("topic").textContent = DATA.subtitle || DATA.topic;
   RES = loadJ(":res", { tests: {}, benches: {} }); RES.tests = RES.tests || {}; RES.benches = RES.benches || {}; HIST = loadJ(":hist", []);
 
   // editors
@@ -1385,7 +1387,7 @@ async function main() {
     <button class="btn primary" type="button" data-run id="run-bench" disabled>Запустити стенд</button></div>
     <p class="muted" id="bench-note"></p><p class="muted">Час у браузері менш точний, ніж після <code>gcc -O2</code>, а абсолютні числа більші; коефіцієнти подвоєння і лічильники <code>cmp</code> — ті самі. Для звіту беруться результати останнього запуску кожної цілі.</p><div id="bench-out"></div>`;
   $("bmode").onchange = benchControls; $("nmax").onchange = benchNote; $("reps").onchange = benchNote; $("run-bench").onclick = () => runBench();
-  benchControls();
+  if (DATA.benches.length) benchControls(); else document.querySelectorAll('.tab[data-tab="bench"]').forEach((t) => t.hidden = true);
   $("p-ex").innerHTML = `<p class="muted">Короткий експеримент: оголошуйте змінні, викликайте свої функції, друкуйте через <code>printf</code>.</p><div id="ex-ed"></div><pre class="out" id="ex-out" hidden></pre>`;
   exEd = CodeMirror($("ex-ed"), Object.assign({ value: load(":ex", DATA.example) }, cmOpts)); exEd.setSize(null, 200); exEd.on("change", () => save(":ex", exEd.getValue()));
   const roNames = Object.keys(DATA.readonly);
