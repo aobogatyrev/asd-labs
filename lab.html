@@ -275,6 +275,7 @@ pre.pseudo { margin: 2px 0; padding: 10px 12px; background: var(--code-bg); bord
 
 <script src="vendor/codemirror/codemirror.js"></script>
 <script src="vendor/codemirror/clike.js"></script>
+<script src="vendor/codemirror/python.js"></script>
 <script src="vendor/codemirror/matchbrackets.js"></script>
 <script src="vendor/katex/katex.min.js"></script>
 <script>
@@ -313,6 +314,7 @@ const MODES = ["file", "blob", "main"];
 function newWorker() {
   if (worker) worker.terminate();
   worker = null;
+  if (PY) { worker = new Worker(BASE + "py/worker.mjs", { type: "module" }); return; }
   if (MODES[mode] === "file") worker = new Worker(BASE + "xcc/worker.mjs", { type: "module" });
   else if (MODES[mode] === "blob") worker = new Worker(URL.createObjectURL(new Blob([WORKER_SRC], { type: "text/javascript" })), { type: "module" });
   else if (!inline) inline = { st: {} };
@@ -324,13 +326,13 @@ function run(cells, timeoutMs, onOut) {
       if (m.id !== id) return;
       if (m.type === "out") { out += m.t; onOut && onOut(out); }
       else if (m.type === "err") err += m.t;
-      else { clearTimeout(t); resolve({ status: m.type === "ready" ? "ok" : m.status, cell: m.cell, msg: m.msg, out, err }); }
+      else { clearTimeout(t); resolve({ status: m.type === "ready" ? "ok" : m.status, cell: m.cell, msg: m.msg, code: m.code, out, err }); }
     };
-    if (MODES[mode] === "main") { xccHandle({ base: BASE, cells, id }, onMsg, inline.st); return; }
+    if (!PY && MODES[mode] === "main") { xccHandle({ base: BASE, cells, id }, onMsg, inline.st); return; }
     t = setTimeout(() => { newWorker(); resolve({ status: "timeout", out, err }); }, timeoutMs);
     worker.onmessage = (e) => onMsg(e.data);
     worker.onerror = (e) => { clearTimeout(t); e.preventDefault && e.preventDefault(); resolve({ status: "fatal", worker: true, msg: (e.message || "worker error"), out, err }); };
-    try { worker.postMessage({ base: BASE, cells, id }); } catch (x) { clearTimeout(t); resolve({ status: "fatal", worker: true, msg: String(x), out, err }); }
+    try { worker.postMessage(PY ? { base: BASE, py: cells, id } : { base: BASE, cells, id }); } catch (x) { clearTimeout(t); resolve({ status: "fatal", worker: true, msg: String(x), out, err }); }
   });
 }
 function setStatus(text, cls) { const s = $("status"); s.textContent = text; s.className = "status " + cls; }
@@ -338,22 +340,29 @@ let ready = false;
 function setBusy(b) { document.querySelectorAll("button[data-run]").forEach((x) => x.disabled = b || !ready); }
 async function startCompiler() {
   const fails = [];
-  for (mode = 0; mode < MODES.length; mode++) {
+  for (mode = 0; mode < (PY ? 1 : MODES.length); mode++) {
     let r;
-    try { newWorker(); r = await run(null, 60000); } catch (x) { r = { status: "fatal", worker: true, msg: String(x && x.message || x) }; }
+    try { newWorker(); r = await run(null, PY ? 120000 : 60000); } catch (x) { r = { status: "fatal", worker: true, msg: String(x && x.message || x) }; }
     if (r.status === "ok") {
       ready = true;
-      setStatus(MODES[mode] === "main" ? "Компілятор C готовий (без захисту від нескінченного циклу)" : "Компілятор C готовий", "ready");
+      setStatus(PY ? "Python готовий" : MODES[mode] === "main" ? "Компілятор C готовий (без захисту від нескінченного циклу)" : "Компілятор C готовий", "ready");
       setBusy(false); return;
     }
     fails.push(MODES[mode] + ": " + (r.msg || r.status));
     if (!r.worker) break;
   }
-  setStatus("Компілятор не завантажився: " + fails.join(" · "), "err");
+  setStatus((PY ? "Python не завантажився: " : "Компілятор не завантажився: ") + fails.join(" · "), "err");
 }
 
 // ======================================================================== lab data and storage
-let DATA = null, KEY = "";
+let DATA = null, KEY = "", PY = false;
+// ---- семестр 2: Python (Pyodide у py/worker.mjs); файли комплекту — DATA.pyfs (шлях → текст), файли студента — у DATA.pydir
+function pyJob(script, argv, more) {
+  const files = Object.assign({}, DATA.pyfs);
+  for (const f of DATA.files) files[DATA.pydir + "/" + f.name] = codeOf(f.name);
+  Object.assign(files, more || {});
+  return { files, run: script, argv: argv ? String(argv).trim().split(/\s+/).filter(Boolean) : [], cwd: DATA.pydir };
+}
 function load(k, d) { try { const v = localStorage.getItem(KEY + k); return v === null ? d : v; } catch (e) { return d; } }
 function save(k, v) { try { localStorage.setItem(KEY + k, v); } catch (e) {} }
 function loadJ(k, d) { try { return JSON.parse(load(k, "")) || d; } catch (e) { return d; } }
@@ -404,7 +413,7 @@ function snapCode(why) {
   }
   if (ch) { if (CH.length > 1500) chFold(); saveJ(":chist", CH); }
 }
-function markTodos(ed) { for (let i = 0; i < ed.lineCount(); i++) { if (/^\s*\/\/\s*ваш код/.test(ed.getLine(i))) ed.addLineClass(i, "background", "todoline"); else ed.removeLineClass(i, "background", "todoline"); } }
+function markTodos(ed) { for (let i = 0; i < ed.lineCount(); i++) { if ((PY ? /^\s*raise NotImplementedError\b|^\s*#\s*ваш код/ : /^\s*\/\/\s*ваш код/).test(ed.getLine(i))) ed.addLineClass(i, "background", "todoline"); else ed.removeLineClass(i, "background", "todoline"); } }
 function showFile(name) {
   active = name;
   document.querySelectorAll(".ftab").forEach((b) => b.setAttribute("aria-selected", b.dataset.f === name ? "true" : "false"));
@@ -412,7 +421,7 @@ function showFile(name) {
   eds[name].refresh();
 }
 function fnLine(ed, name) {
-  const re = new RegExp("^\\w[\\w\\s\\*]*\\b" + name + "\\s*\\(");
+  const re = PY ? new RegExp("^def\\s+" + name + "\\s*\\(") : new RegExp("^\\w[\\w\\s\\*]*\\b" + name + "\\s*\\(");
   for (let i = 0; i < ed.lineCount(); i++) if (re.test(ed.getLine(i))) return i;
   return -1;
 }
@@ -494,9 +503,10 @@ function diagCard(err, title) {
 }
 function wireLinks(root) { root.querySelectorAll(".lnk[data-line]").forEach((b) => b.onclick = () => jump(b.dataset.f, +b.dataset.line)); root.querySelectorAll(".lnk[data-fn]").forEach((b) => b.onclick = () => jumpFn(b.dataset.fn)); }
 function failCard(r, what) {
-  if (r.status === "timeout") return `<div class="card bad"><h3>${esc(what)} працює надто довго і зупинено</h3><p>Найімовірніше, нескінченний цикл: перевірте умову і крок циклу (наприклад, <code>i++</code> замість <code>i--</code>).</p></div>`;
+  if (r.status === "timeout") return `<div class="card bad"><h3>${esc(what)} працює надто довго і зупинено</h3><p>${PY ? "Найімовірніше, нескінченний цикл: перевірте, чи змінюється умова <code>while</code>, або чи не вичерпується нескінченний генератор (<code>list(fib())</code>)." : "Найімовірніше, нескінченний цикл: перевірте умову і крок циклу (наприклад, <code>i++</code> замість <code>i--</code>)."}</p></div>`;
   if (r.status === "fatal") return `<div class="card bad"><h3>Внутрішня помилка середовища</h3><pre class="out">${esc(r.msg || "")}</pre></div>`;
   if (r.status === "error") return diagCard(r.err, r.cell === 0 ? "Програма не компілюється" : (what === "Приклад" ? "Помилка в прикладі" : "Ваш код компілюється, але не збігається з тестами або стендом"));
+  if (r.status === "exception" && PY) return pyErrCard(r, what);
   if (r.status === "exception") {
     const ua = explainRuntime(r.err); const m = r.err.match(/\(([\w.]+), line (\d+)\)/);
     let where = "";
@@ -505,6 +515,26 @@ function failCard(r, what) {
     return `<div class="card bad"><h3>Програма аварійно завершилася${where}</h3>${ua ? `<p>${esc(ua)}.</p>` : ""}<pre class="out">${esc(r.err.trim())}</pre></div>`;
   }
   return "";
+}
+
+const PYUA = [
+  [/^NotImplementedError/m, "функцію ще не написано: рядок raise NotImplementedError треба замінити кодом"],
+  [/^RecursionError/m, "занадто глибока рекурсія — найімовірніше, немає базового випадку або він не досягається"],
+  [/^IndexError/m, "індекс поза межами списку"],
+  [/^KeyError/m, "такого ключа у словнику немає"],
+  [/^ZeroDivisionError/m, "ділення на нуль"],
+  [/^(SyntaxError|IndentationError|TabError)/m, "синтаксична помилка: Python не зміг прочитати файл"],
+  [/^NameError/m, "ім'я не визначене: опечатка або змінна ще не створена"],
+  [/^TypeError/m, "операція з об'єктом не того типу (наприклад, None замість списку — функція нічого не повернула?)"],
+];
+function pyErrCard(r, what) {
+  const tb = (r.err || r.msg || "").split("\n").filter((l) => !/<frozen runpy>|File "<exec>"|\/lib\/python3|_pyodide|pyodide\.asm|^\s*\^+\s*$/.test(l));
+  let where = "", last = null;
+  for (const l of tb) { const m = l.match(/File "\/lab\/[^"]*?([\w.]+)", line (\d+)/); if (m && eds[m[1]]) last = [m[1], +m[2]]; }
+  if (last) { where = ` у <button class="lnk" type="button" data-f="${esc(last[0])}" data-line="${last[1] - 1}">${esc(last[0])}, рядок ${last[1]}</button>`; clearErrMarks(); markErr(last[0], last[1] - 1); }
+  const txt = tb.join("\n").replace(/File "\/lab\/[^"]*?\/?([\w.]+)"/g, 'File "$1"').replace(/^PythonError:\s*/m, "").trim();
+  const ua = (PYUA.find(([re]) => re.test(txt)) || [])[1];
+  return `<div class="card bad"><h3>${esc(what === "Приклад" ? "Помилка в прикладі" : "Програма завершилася з помилкою")}${where}</h3>${ua ? `<p>${esc(ua)}.</p>` : ""}<pre class="out">${esc(txt)}</pre></div>`;
 }
 
 // ======================================================================== tests
@@ -529,12 +559,13 @@ function parseTests(out, parser) {
       const g = line.match(/^(?![\s\-=])(.+?)(?::\s+|\s{2,})(ok\b.*|див\. FAIL.*|FAILED.*|не реалізовано.*)$/);
       if (!g) continue;
       const name = g[1].trim(), ok = /^ok\b/.test(g[2]) && !skip, sk = (skip || /не реалізовано/.test(g[2])) && !pending.length;
+      if (PY && /^FAILED/.test(g[2])) pending.push(g[2].replace(/^FAILED:?\s*/, "").trim() || "тест не пройдено");
       const old = groups.find((x) => x.name === name);
       if (old) { old.ok = old.ok && ok; old.fails.push(...pending); old.skip = old.skip && sk; }
       else groups.push({ name, ok, skip: sk, fails: pending, step: DATA.steps.find((s) => s.group === name) });
       pending = []; skip = false;
     }
-    groups.completed = /(ALL|SOME) TESTS (PASSED|FAILED)/.test(out);
+    groups.completed = PY ? /Усі тести пройдено|Є невдалі|TESTS (PASSED|FAILED)/.test(out) : /(ALL|SOME) TESTS (PASSED|FAILED)/.test(out);
     groups.allFails = (out.match(/^\s+FAIL:?\s*(.*)$/gm) || []).map((l) => l.replace(/^\s+FAIL:?\s*/, "").trim());
     return groups;
   }
@@ -566,7 +597,7 @@ async function runTests(target, quiet) {
   setBusy(true); if (!quiet) showTab("tests");
   const P = $("p-tests"); if (!quiet) P.innerHTML = `<p class="muted">Збираємо і запускаємо: ${esc(target.make)}…</p>`;
   const hash = codeHash(target.files);
-  const r = await run([program(target, target.test), target.call], 120000);
+  const r = await run(PY ? pyJob(target.run, "") : [program(target, target.test), target.call], 120000);
   setBusy(false);
   const groups = parseTests(r.out, target.parser);
   if (target.id === "test") for (const s of DATA.steps) if (!s.bench) { const g = groups.find((x) => x.step === s); stepState[s.fn] = g ? (g.skip ? "" : g.ok ? "ok" : "bad") : (r.status === "error" ? "" : stepState[s.fn] || ""); }
@@ -607,7 +638,7 @@ const PAL = ["#2f6b4f", "#1f6f8b", "#6b3fa0", "#a0522d", "#8a5a00", "#b3261e"];
 function parseCsv(out) {
   const series = [];
   for (const l of out.trim().split("\n")) {
-    if (!l || l.startsWith("algo,") || l.split(",").length < 7) continue;
+    if (!l || l.startsWith("algo,") || l.split(",").length < 6) continue;
     const [algo, input, nn, ms, cmp, moves, allocs] = l.split(",");
     const key = algo + ", " + input; let s = series.find((x) => x.key === key);
     if (!s) series.push(s = { key, algo, input, rows: [] });
@@ -673,7 +704,7 @@ async function runBench() {
   setBusy(true); showTab("bench"); const O = $("bench-out");
   O.innerHTML = `<p class="muted">Стенд працює (кілька секунд)…</p><pre class="out" id="bench-live"></pre>`;
   const hash = codeHash(b.files);
-  const r = await run([program(b, b.main), b.call.replace("{nmax}", n).replace("{reps}", reps)], 240000, (out) => { const l = $("bench-live"); if (l) l.textContent = out; });
+  const r = await run(PY ? pyJob(b.run, b.argv.replace("{nmax}", n).replace("{reps}", reps)) : [program(b, b.main), b.call.replace("{nmax}", n).replace("{reps}", reps)], 240000, (out) => { const l = $("bench-live"); if (l) l.textContent = out; });
   setBusy(false);
   const fc = failCard(r, "Стенд");
   const lines = r.out.trim().split("\n").filter((l) => l && !l.startsWith("algo,"));
@@ -695,10 +726,10 @@ let exEd = null, roEd = null;
 async function runExample() {
   setBusy(true); showTab("ex"); const O = $("ex-out"); O.hidden = false; O.textContent = "Виконується…";
   const t = DATA.tests[DATA.tests.length - 1];      // the widest target: all student files
-  const r = await run([program(t), exEd.getValue()], 20000, (out) => O.textContent = out);
+  const r = await run(PY ? pyJob("приклад.py", "", { [DATA.pydir + "/приклад.py"]: exEd.getValue() }) : [program(t), exEd.getValue()], 20000, (out) => O.textContent = out);
   setBusy(false);
   const old = $("ex-diag"); if (old) old.remove();
-  if (r.status === "ok") { O.textContent = r.out || "(програма нічого не надрукувала — додайте printf)"; return; }
+  if (r.status === "ok") { O.textContent = r.out || (PY ? "(програма нічого не надрукувала — додайте print)" : "(програма нічого не надрукувала — додайте printf)"); return; }
   O.hidden = true;
   const box = document.createElement("div"); box.id = "ex-diag"; box.innerHTML = failCard(r, "Приклад"); wireLinks(box); $("p-ex").appendChild(box);
 }
@@ -810,7 +841,7 @@ async function makeReport() {
   const benches = DATA.benches.filter((b) => RES.benches[b.id]).map((b) => ({ id: b.id, label: b.label, csv: b.csv, current: RES.benches[b.id].hash === codeHash(b.files), ...RES.benches[b.id] }));
   const tests = DATA.tests.map((t) => ({ id: t.id, make: t.make, ...RES.tests[t.id] }));
   const J = { format: "asd-lab-report", version: 1, env: DATA.env, lab: DATA.lab, title: DATA.title,
-    student: Object.assign({ name, group, num: field(":st:num") }, field(":st:role") ? { role: field(":st:role") } : {}), created: now.toISOString(), ua: navigator.userAgent, compiler: "xcc-wasm 0.1.0 (" + MODES[mode] + ")",
+    student: Object.assign({ name, group, num: field(":st:num") }, field(":st:role") ? { role: field(":st:role") } : {}), created: now.toISOString(), ua: navigator.userAgent, compiler: PY ? "pyodide 314.0.8 (CPython 3.14)" : "xcc-wasm 0.1.0 (" + MODES[mode] + ")",
     files, hash: codeHash(DATA.files.map((f) => f.name)), tests, benches, answers: A, hypotheses: hyps,
     route: DATA.route && G.on ? { points: totals(), variant: VI(), pledge: field(":pledge"), remote: REMOTE, due: DUE && DUE.due ? new Date(DUE.due).toISOString() : "",
       sessions: Object.keys(localStorage).filter((k) => k.startsWith(KEY + ":sess:")).map((k) => Object.assign({ date: k.slice((KEY + ":sess:").length) }, JSON.parse(localStorage.getItem(k) || "{}"))),
@@ -821,7 +852,7 @@ async function makeReport() {
   const E = (s) => esc(s || "");
   const ans = (s) => s && s.trim() ? `<div class="a">${E(s)}</div>` : `<div class="a empty">немає відповіді</div>`;
   let h = `<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ЛР ${E(DATA.lab)} · ${E(name)}</title><style>${REPORT_CSS}</style></head><body>`;
-  h += `<h1>Лабораторна робота ${E(DATA.lab)} — ${E(DATA.title)}</h1><p class="meta">${E(name)}${field(":st:role") ? " (" + E(field(":st:role")) + ")" : ""} · група ${E(group)} · № у списку ${E(field(":st:num")) || "—"} · ${now.toLocaleString("uk-UA")}<br>Звіт сформовано в лабораторному середовищі АСД ${E(DATA.env)} (компілятор xcc у браузері). Відбиток коду: <code>${J.hash}</code></p>`;
+  h += `<h1>Лабораторна робота ${E(DATA.lab)} — ${E(DATA.title)}</h1><p class="meta">${E(name)}${field(":st:role") ? " (" + E(field(":st:role")) + ")" : ""} · група ${E(group)} · № у списку ${E(field(":st:num")) || "—"} · ${now.toLocaleString("uk-UA")}<br>Звіт сформовано в лабораторному середовищі АСД ${E(DATA.env)} (${PY ? "Python у браузері" : "компілятор xcc у браузері"}). Відбиток коду: <code>${J.hash}</code></p>`;
   h += `<h2>1. Тести</h2>`;
   for (const t of tests) {
     if (!t.t) { h += `<p><b>${E(t.make)}</b>: не запускались</p>`; continue; }
@@ -1106,6 +1137,13 @@ function checkQuiz(st) {
 }
 // ---- міні-редактор: лише функції цього етапу; правки повертаються у повний файл ----
 function fnRange(lines, fn) {
+  if (PY) {   // def … до наступного рядка без відступу (порожні рядки й коментарі в кінці — не наші)
+    const a = lines.findIndex((l) => new RegExp("^def\\s+" + fn + "\\s*\\(").test(l)); if (a < 0) return null;
+    let s0 = a; while (s0 > 0 && /^\s*(#|@)/.test(lines[s0 - 1])) s0--;
+    let e = a + 1; while (e < lines.length && (lines[e] === "" || /^\s/.test(lines[e]))) e++;
+    e--; while (e > a && !lines[e].trim()) e--;
+    return [s0, e];
+  }
   const re = new RegExp("^\\w[\\w\\s\\*]*\\b" + fn + "\\s*\\(");
   const a = lines.findIndex((l) => re.test(l)); if (a < 0) return null;
   let s0 = a; while (s0 > 0 && /^\s*\/\//.test(lines[s0 - 1])) s0--;
@@ -1148,6 +1186,13 @@ const VALIDATE = {
     }
     return P.slice(0, 8);
   },
+  // ЛР семестру 2, де стенд міряє вбудовані операції: досить, щоб кожна потрібна серія дійшла до NMAX (або до межі квадратичних)
+  present(series, nmax, st) {
+    const P = [];
+    for (const k of st.series || []) { const s = series.find((x) => x.key === k); if (!s) P.push(`у таблиці немає серії «${k}»`); else if (s.rows.length < 3) P.push(`«${k}»: замало рядків для коефіцієнта подвоєння`); }
+    if (!series.length) P.push("стенд не надрукував жодного рядка CSV");
+    return P.slice(0, 8);
+  },
   lab101(series, nmax) {
     const P = []; const get = (k) => series.find((s) => s.key === k);
     const fm = get("find_max, random"), mm = get("min_max, random"), dd = get("dup_pairwise, distinct"), dr = get("dup_pairwise, random");
@@ -1167,7 +1212,7 @@ async function runBenchStep(st) {
   saveCode(); setBusy(true);
   box.innerHTML = `<p class="muted">Стенд працює: NMAX = ${st.nmax}, REPS = ${st.reps} (кілька секунд)…</p><pre class="out" id="glive"></pre>`;
   const hash = codeHash(b.files);
-  const r = await run([program(b, b.main), b.call.replace("{nmax}", st.nmax).replace("{reps}", st.reps)], 240000, (out) => { const l = $("glive"); if (l) l.textContent = out; });
+  const r = await run(PY ? pyJob(b.run, b.argv.replace("{nmax}", st.nmax).replace("{reps}", st.reps)) : [program(b, b.main), b.call.replace("{nmax}", st.nmax).replace("{reps}", st.reps)], 240000, (out) => { const l = $("glive"); if (l) l.textContent = out; });
   setBusy(false);
   const lines = r.out.trim().split("\n").filter((l) => l && !l.startsWith("algo,"));
   logRun("bench", b.id, r.status === "ok" ? `${plural(lines.length, "рядок", "рядки", "рядків")}, NMAX=${st.nmax}` : r.status);
@@ -1363,6 +1408,7 @@ async function main() {
   try { DATA = await (await fetch(BASE + "labs/" + id + ".json?v=15d13329")).json(); }
   catch (e) { $("h1").textContent = "Лабораторну " + id + " не знайдено"; setStatus("Немає даних лабораторної", "err"); return; }
   KEY = "asd-lab-" + DATA.lab;
+  PY = DATA.lang === "py"; if (PY) { $("status").textContent = "Python завантажується (перший раз — до хвилини)…"; const hn = document.querySelector(".hint"); if (hn) hn.innerHTML = 'замініть рядки <code class="mono">raise NotImplementedError</code> своїм кодом'; const ft = document.querySelector("footer"); if (ft) ft.innerHTML = ft.innerHTML.replace("Код компілюється і виконується у вашому браузері компілятором xcc (WebAssembly, MIT)", "Код виконується у вашому браузері інтерпретатором Python (Pyodide, WebAssembly, MPL-2.0)"); cmOpts.mode = "python"; DATA.example = DATA.example || "from warmup import *\n\nprint(\"привіт\")\n"; }
   document.title = `ЛР ${DATA.lab} · ${DATA.title}`;
   $("labid").textContent = DATA.lab; if (DATA.nogb) $("labid").previousSibling.textContent = " · Алгоритми та структури даних · контрольна "; $("h1").textContent = DATA.title; $("topic").textContent = DATA.subtitle || DATA.topic;
   RES = loadJ(":res", { tests: {}, benches: {} }); RES.tests = RES.tests || {}; RES.benches = RES.benches || {}; HIST = loadJ(":hist", []);
@@ -1397,10 +1443,10 @@ async function main() {
   $("p-bench").innerHTML = `<div class="row"><label for="bmode">Ціль</label><select id="bmode">${DATA.benches.map((b) => `<option value="${esc(b.id)}">${esc(b.label)}</option>`).join("")}</select>
     <label for="nmax">NMAX</label><select id="nmax"></select><label for="reps">REPS</label><select id="reps"></select>
     <button class="btn primary" type="button" data-run id="run-bench" disabled>Запустити стенд</button></div>
-    <p class="muted" id="bench-note"></p><p class="muted">Час у браузері менш точний, ніж після <code>gcc -O2</code>, а абсолютні числа більші; коефіцієнти подвоєння і лічильники <code>cmp</code> — ті самі. Для звіту беруться результати останнього запуску кожної цілі.</p><div id="bench-out"></div>`;
+    <p class="muted" id="bench-note"></p><p class="muted">${PY ? "Python у браузері (Pyodide) повільніший за python3 на комп'ютері приблизно у 2–3 рази; коефіцієнти подвоєння і лічильники <code>cmp</code> — ті самі." : "Час у браузері менш точний, ніж після <code>gcc -O2</code>, а абсолютні числа більші; коефіцієнти подвоєння і лічильники <code>cmp</code> — ті самі."} Для звіту беруться результати останнього запуску кожної цілі.</p><div id="bench-out"></div>`;
   $("bmode").onchange = benchControls; $("nmax").onchange = benchNote; $("reps").onchange = benchNote; $("run-bench").onclick = () => runBench();
   if (DATA.benches.length) benchControls(); else document.querySelectorAll('.tab[data-tab="bench"]').forEach((t) => t.hidden = true);
-  $("p-ex").innerHTML = `<p class="muted">Короткий експеримент: оголошуйте змінні, викликайте свої функції, друкуйте через <code>printf</code>.</p><div id="ex-ed"></div><pre class="out" id="ex-out" hidden></pre>`;
+  $("p-ex").innerHTML = `<p class="muted">Короткий експеримент: ${PY ? "імпортуйте свої функції, викликайте їх і друкуйте через <code>print</code>" : "оголошуйте змінні, викликайте свої функції, друкуйте через <code>printf</code>"}.</p><div id="ex-ed"></div><pre class="out" id="ex-out" hidden></pre>`;
   exEd = CodeMirror($("ex-ed"), Object.assign({ value: load(":ex", DATA.example) }, cmOpts)); exEd.setSize(null, 200); exEd.on("change", () => save(":ex", exEd.getValue()));
   const roNames = Object.keys(DATA.readonly);
   $("p-files").innerHTML = `<p class="muted">Готовий код комплекту — лише для читання: тут видно, що перевіряють тести і як стенд викликає ваші функції.</p><div class="ro-files" id="ro-list">${roNames.map((n) => `<button class="chip" type="button" data-n="${esc(n)}"><code>${esc(n)}</code></button>`).join("")}</div><div id="ro-ed"></div>`;
