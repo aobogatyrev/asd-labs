@@ -902,7 +902,7 @@ async function gbRoster() {
 }
 let gbTimer = null;
 function gbSend(why) {
-  if (!GB || DATA.nogb || !G.on || !pledged()) return;
+  if (!GB || DATA.nogb || !G.on || !pledged() || isEarly()) return;
   const T = totals(), r2 = (x) => Math.round(x * 100) / 100;
   const body = { k: GB.k, lab: DATA.lab, g: field(":st:group").trim(), n: +field(":st:num"), name: field(":st:name").trim(), role: field(":st:role"), cls: r2(T.cls), home: r2(T.home), dev: devId(), why };
   const sig = [body.cls, body.home, body.g, body.n].join("|");
@@ -912,10 +912,10 @@ function gbSend(why) {
     const txt = JSON.stringify(body);
     try {
       const j = await (await fetch(GB.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: txt })).json();
-      if (!j.ok) throw new Error(j.error === "key" ? "неправильний ключ курсу в посиланні" : j.error === "late" ? "строк виконання минув — у таблиці не враховано" : (j.error || "помилка таблиці"));
+      if (!j.ok) throw new Error(j.error === "key" ? "неправильний ключ курсу в посиланні" : j.error === "late" ? "строк виконання минув — у таблиці не враховано" : j.error === "early" ? "ЛР ще не відкрита — у таблиці не враховано" : (j.error || "помилка таблиці"));
       save(":gb:ok", "1");
     } catch (e) {
-      if (/ключ|таблиці|строк/.test(String(e.message))) { save(":gb:err", e.message); gbStatus(); return; }
+      if (/ключ|таблиці|строк|відкрита/.test(String(e.message))) { save(":gb:err", e.message); gbStatus(); return; }
       // відповідь не прочиталася (мережа або CORS): надсилаємо без підтвердження
       try { await fetch(GB.url, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: txt }); save(":gb:ok", "0"); }
       catch (e2) { save(":gb:err", "немає зв'язку"); gbStatus(); return; }
@@ -988,10 +988,20 @@ async function dueFetch() {
   try {
     const r = await (await fetch(`${GB.url}?a=due&k=${encodeURIComponent(GB.k)}&lab=${encodeURIComponent(DATA.lab)}&g=${encodeURIComponent(field(":st:group"))}&n=${+field(":st:num")}`)).json();
     if (r.error || !r.now) return false;
-    DUE = { due: r.due ? Date.parse(r.due) : null, skew: Date.parse(r.now) - Date.now() }; save(":due", JSON.stringify(DUE)); return true;
+    DUE = { open: r.open ? Date.parse(r.open) : null, due: r.due ? Date.parse(r.due) : null, skew: Date.parse(r.now) - Date.now() }; save(":due", JSON.stringify(DUE)); openTimer(); return true;
   } catch (e) { return false; }
 }
 const isLate = () => !!(DUE && DUE.due && Date.now() + (DUE.skew || 0) > DUE.due);
+// До «Відкрито з» доступний лише перший етап (pledge); решта закрита.
+const isEarly = () => !!(DUE && DUE.open && Date.now() + (DUE.skew || 0) < DUE.open);
+const early = (st) => isEarly() && st.kind !== "pledge";
+const openTxt = () => DUE && DUE.open ? new Date(DUE.open).toLocaleString("uk-UA", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+let openT = null;
+function openTimer() {   // сторінка відкрита в момент відкриття ЛР — перемалювати без оновлення
+  clearTimeout(openT); if (!isEarly()) return;
+  const ms = DUE.open - Date.now() - (DUE.skew || 0) + 1000;
+  if (ms < 864e5) openT = setTimeout(() => { if (G.on) go(G.cur); }, ms);
+}
 const closed = (st) => isLate() && ["quiz", "code", "bench"].includes(st.kind) && !stepDone(st);
 const dueTxt = () => DUE && DUE.due ? new Date(DUE.due).toLocaleString("uk-UA", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
 // ---- статус і бали ----
@@ -1034,7 +1044,7 @@ function renderTrack() {
   $("track").innerHTML = html;
   $("track").querySelectorAll("button").forEach((b) => b.onclick = () => go(+b.dataset.i));
   const T = totals();
-  if (DATA.nogb) $("gsum").innerHTML = `Контрольна «базова функція»: балів не додає, «зараховано» ставить викладач.`; else $("gsum").innerHTML = `Бали (попередньо): <b>${fmtPts(T.cls + T.home)} з ${fmtPts(T.clsMax + T.homeMax)}</b> <span class="muted">· ${REMOTE ? "основна частина" : "аудиторія"} ${fmtPts(T.cls)} з ${T.clsMax} · удома ${fmtPts(T.home)} з ${T.homeMax} · захист ${T.defense} — ${REMOTE ? "на онлайн-зустрічі" : "на занятті"}; остаточні бали — після захисту${DUE && DUE.due ? ` · <b${isLate() ? ' class="bad"' : ""}>строк: до ${esc(dueTxt())}${isLate() ? " (минув)" : ""}</b>` : ""}</span><span id="gbstat" class="gbst"></span>`;
+  if (DATA.nogb) $("gsum").innerHTML = `Контрольна «базова функція»: балів не додає, «зараховано» ставить викладач.`; else $("gsum").innerHTML = `Бали (попередньо): <b>${fmtPts(T.cls + T.home)} з ${fmtPts(T.clsMax + T.homeMax)}</b> <span class="muted">· ${REMOTE ? "основна частина" : "аудиторія"} ${fmtPts(T.cls)} з ${T.clsMax} · удома ${fmtPts(T.home)} з ${T.homeMax} · захист ${T.defense} — ${REMOTE ? "на онлайн-зустрічі" : "на занятті"}; остаточні бали — після захисту${DUE && (DUE.open || DUE.due) ? ` · <b${isLate() ? ' class="bad"' : ""}>${DUE.open ? `з ${esc(openTxt())} ` : "строк: "}${DUE.due ? `до ${esc(dueTxt())}` : ""}${isEarly() ? " (ще не відкрито)" : isLate() ? " (строк минув)" : ""}</b>` : ""}</span><span id="gbstat" class="gbst"></span>`;
   gbStatus(); gbSend("auto");
 }
 // ---- матеріал праворуч ----
@@ -1202,7 +1212,8 @@ function go(i) {
   park();
   for (const b of document.querySelectorAll("#go-bench, #run-ex")) b.hidden = true;
   { const bx = document.querySelector('[data-test="test_extra"]'); if (bx) bx.hidden = st.kind !== "extra"; const bt = document.querySelector('[data-test="test"]'); if (bt) bt.hidden = st.kind === "extra"; }
-  switch (st.kind) {
+  if (early(st)) place();
+  else switch (st.kind) {
     case "pledge": place(); break;
     case "read": place(bookView(st.book)); break;
     case "quiz": place(locked(st) ? null : st.code ? codeView(st.code, st.hl, st.tests_html) : st.book ? bookView(st.book) : null); break;
@@ -1223,34 +1234,35 @@ function renderCard() {
   const st = R()[G.cur], s = stepState2(st), n = R().length;
   const [k, m] = posInPart(G.cur);
   const lock = locked(st), needPledge = !pledged() && st.kind !== "pledge" && (st.level === 1 || st.quiz);
-  const cl = closed(st);
-  const hasCheck = ["quiz", "code", "bench"].includes(st.kind) && !lock && !needPledge && !cl;
+  const cl = closed(st), ea = early(st);
+  const hasCheck = ["quiz", "code", "bench"].includes(st.kind) && !lock && !needPledge && !cl && !ea;
   const allOk = st.quiz && st.quiz.length && st.quiz.every(qOk) && (st.kind !== "bench" || benchOk(st));
   const tries = +field(":tries:" + st.id);
   const stline = s === "done" ? `<div class="gstate ok">✓ Виконано${field(":donet:" + st.id) ? " о " + hhmm(field(":donet:" + st.id)) : ""}${st.pts ? ` · ${fmtPts(stepPts(st))} з ${fmtPts(st.pts)} б.` : ""}</div>`
     : (st.quiz && tries) ? `<div class="gstate tried">Правильно ${st.quiz.filter(qOk).length} з ${st.quiz.length}${st.pts ? ` · ${fmtPts(stepPts(st))} з ${fmtPts(st.pts)} б.` : ""}</div>` : "";
   const badges = `<span class="badge ${st.part}">${PART[st.part]} · ${k} з ${m}</span><span class="badge kind">${KIND[st.kind]}${st.session && !REMOTE ? " · на занятті" : ""}</span>${st.level ? `<span class="badge lvl${st.level}" title="Методичні рекомендації ЧНУ щодо ШІ, розділ 11">Рівень ${st.level}${st.level === 1 ? " · без ШІ" : " · ШІ допоміжно"}</span>` : ""}${st.pts ? `<span class="badge pts" title="Повний бал — з першої спроби, половина — з другої">${fmtPts(st.pts)} б.</span>` : ""}`;
-  let body = st.text_html || "";
+  let body = ea ? "" : st.text_html || "";
   if (st.kind === "pledge") body += (GB ? `<div id="plwho"><p class="muted">Завантаження списку групи…</p></div>` : `<div class="fgrid"><div class="fld"><label for="pl-name">Прізвище та ім'я</label><input type="text" id="pl-name" data-k=":st:name"></div><div class="fld"><label for="pl-group">Група</label><input type="text" id="pl-group" data-k=":st:group"></div><div class="fld"><label for="pl-num">№ у списку</label><input type="number" id="pl-num" data-k=":st:num" min="1" max="60"${pledged() ? " disabled" : ""}></div></div>`) + `
     <p class="muted" style="font-size:13px">Група і номер у списку визначають ваш варіант: масиви в запитаннях у кожного свої. Після підтвердження змінити їх не можна.</p>
     <label class="radio"><input type="checkbox" id="pl-ok"${pledged() ? " checked disabled" : ""}> Я зобов'язуюся виконувати етапи рівня 1 без ШІ, а на етапах рівня 2 використовувати ШІ лише допоміжно і декларувати це у звіті.</label>`;
-  if (st.kind === "variant") { const n = +field(":st:num"), v = DATA.variants.find((x) => n > 0 && x.mod === n % (DATA.variant_mod || 3));
+  if (st.kind === "variant" && !ea) { const n = +field(":st:num"), v = DATA.variants.find((x) => n > 0 && x.mod === n % (DATA.variant_mod || 3));
     body += `<p>${v ? `Ваш варіант (№ ${n}): <b>${esc(texPlain(v.text))}</b>` : "Вкажіть номер у списку на першому етапі."}</p><textarea rows="7" data-k=":variant" placeholder="Постановка, що зроблено, що виміряно, висновок"></textarea>`; }
-  if (lock) body += `<div class="card warn"><p><b>Цей етап виконується на занятті.</b> Введіть код заняття, який оголосить викладач на початку пари.</p><div class="row"><input type="text" id="sess-code" inputmode="numeric" maxlength="6" placeholder="код" style="max-width:120px" aria-label="Код заняття"><button class="btn primary" type="button" id="sess-go">Відкрити</button></div></div>`;
+  if (ea) body += `<div class="card warn"><p><b>ЛР відкриється ${esc(openTxt())}.</b> До цього часу доступний лише перший етап — ПІБ, група, номер і правила роботи.</p><p class="muted">Строк виконання: до ${esc(dueTxt()) || "—"}. Сторінка оновиться сама в момент відкриття; можна також оновити її вручну.</p></div>`;
+  else if (lock) body += `<div class="card warn"><p><b>Цей етап виконується на занятті.</b> Введіть код заняття, який оголосить викладач на початку пари.</p><div class="row"><input type="text" id="sess-code" inputmode="numeric" maxlength="6" placeholder="код" style="max-width:120px" aria-label="Код заняття"><button class="btn primary" type="button" id="sess-go">Відкрити</button></div></div>`;
   else if (cl) body += `<div class="card warn"><p><b>Строк виконання ЛР минув ${esc(dueTxt())}.</b> Етапи, виконані до строку, зараховано; решта не перевіряється.</p><p>Якщо вам завадила повітряна тривога, хвороба чи інша поважна причина, напишіть викладачеві: він може продовжити строк. Після цього оновіть сторінку.</p></div>`;
   else if (needPledge) body += `<div class="card warn"><p>Спершу підтвердьте правила роботи — перший етап${REMOTE ? "" : " аудиторії"}.</p></div>`;
   $("gcard").innerHTML = `<div class="row badges">${badges}${st.task ? `<span class="muted" style="font-size:13px">задача ${esc(st.task)}</span>` : ""}</div>
     <h2>${esc(st.title)}</h2><div class="body">${body}</div>
-    ${st.pseudo && !lock ? `<pre class="pseudo">${esc(st.pseudo)}</pre>` : ""}
+    ${st.pseudo && !lock && !ea ? `<pre class="pseudo">${esc(st.pseudo)}</pre>` : ""}
     <div id="gqslot"></div>${stline}
     <div class="gbtns">${G.cur > 0 ? `<button class="btn" type="button" id="gprev" aria-label="Назад">←</button>` : ""}
       ${hasCheck ? `<button class="btn primary" type="button" id="gcheck" data-run${allOk ? " hidden" : ""}>Перевірити</button>` : ""}
       ${st.kind === "pledge" && !pledged() ? `<button class="btn primary" type="button" id="gpledge">Підтвердити</button>` : ""}
-      ${st.kind === "read" && s !== "done" ? `<button class="btn primary" type="button" id="gread">Прочитав(ла)</button>` : ""}
-      ${st.kind === "checkpoint" ? `<button class="btn primary" type="button" id="gshow">Показати викладачеві</button>` : ""}
+      ${st.kind === "read" && s !== "done" && !ea ? `<button class="btn primary" type="button" id="gread">Прочитав(ла)</button>` : ""}
+      ${st.kind === "checkpoint" && !ea ? `<button class="btn primary" type="button" id="gshow">Показати викладачеві</button>` : ""}
       ${G.cur < n - 1 ? `<button class="btn${s === "done" || allOk ? " primary" : ""}" type="button" id="gnext">Далі →</button>` : ""}</div>
     <div class="glinks"${DATA.nogb ? " hidden" : ""}><button class="lnk" type="button" id="gfull">Повний текст ЛР</button> · <a href="book/ch${String(DATA.chapter || 1).padStart(2, "0")}.html" target="_blank">Розділ ${esc(DATA.chapter || "1")} посібника</a></div>`;
-  if (st.quiz && !lock && !needPledge && !cl) $("gqslot").appendChild(quizForm(st));
+  if (st.quiz && !lock && !needPledge && !cl && !ea) $("gqslot").appendChild(quizForm(st));
   if (st.kind === "pledge" && GB) renderWho();
   $("gcard").querySelectorAll("[data-k]").forEach((el) => bindInput(el, el.dataset.k));
   $("gcard").querySelectorAll(".tex").forEach((el) => { try { katex.render(el.textContent, el, { throwOnError: false }); } catch (e) {} });
@@ -1260,7 +1272,7 @@ function renderCard() {
   on("gpledge", () => {
     if (!field(":st:name").trim() || !field(":st:group").trim() || !(+field(":st:num") > 0)) { alertCard("Вкажіть прізвище, ім'я, групу і номер у списку."); return; }
     if (!$("pl-ok").checked) { alertCard("Позначте зобов'язання."); return; }
-    save(":vi", String(VI())); save(":pledge", new Date().toISOString()); logRun("pledge", "", "variant " + VI()); dueFetch().then((ok) => { if (ok) { renderCard(); renderTrack(); } }); syncStudentFields(); gbSend("pledge"); go(G.cur + 1);
+    save(":vi", String(VI())); save(":pledge", new Date().toISOString()); logRun("pledge", "", "variant " + VI()); dueFetch().then((ok) => { if (ok) go(G.cur); }); syncStudentFields(); gbSend("pledge"); go(G.cur + 1);
   });
   on("sess-go", () => { const c = ($("sess-code").value || "").trim(); if (!/^\d{4,6}$/.test(c)) { alertCard("Код — 4–6 цифр."); return; } save(":sess:" + today(), JSON.stringify({ code: c, t: new Date().toISOString() })); logRun("session", c, today()); go(G.cur); });
   on("gcheck", async () => {
@@ -1342,7 +1354,7 @@ function initGuide() {
   document.addEventListener("visibilitychange", () => { const st = R()[G.cur]; if (document.visibilityState === "hidden" && st && st.level === 1 && st.quiz && !stepDone(st)) logRun("away", st.id, ""); });
   syncStudentFields();
   go(+load(":gcur", "0") || 0);
-  dueFetch().then((ok) => { if (ok) { renderCard(); renderTrack(); } });
+  dueFetch().then((ok) => { if (ok) go(G.cur); });
 }
 
 // ======================================================================== startup
