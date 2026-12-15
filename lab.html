@@ -788,7 +788,7 @@ function renderChecklist() {
     items.push(!r ? ["", `${t.make}: ще не запускали`] : [r.failed || r.status !== "ok" ? "bad" : "ok", `${t.make}: ${r.status === "ok" ? `пройдено ${r.total - r.failed} з ${r.total} (групи тестів)` : "не компілюється / помилка"}${stale ? " (код змінено — тести перезапустяться під час формування звіту)" : ""}`]);
   }
   for (const b of DATA.benches) { const r = RES.benches[b.id]; if (r) items.push([r.hash === codeHash(b.files) ? "ok" : "bad", `${b.label}: NMAX=${r.nmax}${r.hash === codeHash(b.files) ? "" : " — код змінено після запуску, запустіть ще раз"}`]); }
-  if (!RES.benches.bench0) items.push(["", `${DATA.benches[0].label}: стенд ще не запускали`]);
+  if (DATA.benches.length && !RES.benches.bench0) items.push(["", `${DATA.benches[0].label}: стенд ще не запускали`]);
   const A = answersState().filter((a) => !a.optional), filled = A.filter((a) => a.answer.trim().length >= 20).length;
   items.push([filled === A.length ? "ok" : "", `відповіді на обов'язкові задачі: ${filled} з ${A.length} (вкладка «Завдання»)`]);
   const hy = DATA.hypotheses.filter((h) => field(":hyp:" + h.id)).length;
@@ -828,7 +828,7 @@ async function makeReport() {
   if (noAns.length) miss.push(`немає відповідей на задачі ${noAns.join(", ")} (вкладка «Завдання»)`);
   const noWhy = DATA.hypotheses.filter((h) => !field(":hyp:" + h.id) || field(":hypw:" + h.id).trim().length < 10).map((h) => h.id);
   if (noWhy.length) miss.push(`гіпотези ${noWhy.join(", ")} без висновку або без пояснення «чим саме»`);
-  if (!RES.benches[DATA.benches[0].id]) miss.push("стенд не запускався — у звіті не буде таблиці");
+  if (DATA.benches.length && !RES.benches[DATA.benches[0].id]) miss.push("стенд не запускався — у звіті не буде таблиці");
   if (miss.length && !makeReport.confirmed) {
     makeReport.confirmed = true;
     msg.innerHTML = `<div class="card warn"><h3>Звіт неповний</h3><ul>${miss.map((m) => `<li>${esc(m)}</li>`).join("")}</ul><p>Допишіть і натисніть «Сформувати» ще раз — або натисніть ще раз зараз, щоб сформувати звіт як є (порожні місця буде позначено червоним).</p></div>`;
@@ -1272,7 +1272,7 @@ function go(i) {
     case "bench": place(st.fns ? miniEditor(st) : null, resultBox());
       { const b = RES.benches[st.bench]; if (b && b.nmax >= st.nmax && b.hash === codeHash(benchById(st.bench).files)) $("gres").innerHTML = `<p class="muted">Останній запуск стенда: ${new Date(b.t).toLocaleString("uk-UA")}, NMAX = ${b.nmax}</p>` + benchView(benchById(st.bench), b); }
       break;
-    case "extra": place($("edpane"), $("p-tests"), $("p-bench")); showFile("extra.c"); { const o = [...$("bmode").options].find((x) => x.value.startsWith("extra")); if (o) { $("bmode").value = o.value; benchControls(); } } break;
+    case "extra": place($("edpane"), $("p-tests"), $("p-bench")); showFile(PY ? "extra.py" : "extra.c"); { const o = [...$("bmode").options].find((x) => x.value.startsWith("extra")); if (o) { $("bmode").value = o.value; benchControls(); } } break;
     case "variant": place($("edpane")); break;
     case "checkpoint": place(`<div class="panel" id="gcp"></div>`); renderCheckpoint($("gcp")); break;
     case "report": place(`<div class="panel" id="gpts"></div>`, $("p-report")); renderPoints($("gpts")); renderChecklist(); break;
