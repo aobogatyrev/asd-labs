@@ -361,7 +361,7 @@ function pyJob(script, argv, more) {
   const files = Object.assign({}, DATA.pyfs);
   for (const f of DATA.files) files[DATA.pydir + "/" + f.name] = codeOf(f.name);
   Object.assign(files, more || {});
-  return { files, run: script, argv: argv ? String(argv).trim().split(/\s+/).filter(Boolean) : [], cwd: DATA.pydir };
+  return { files, run: script, argv: argv ? String(argv).trim().split(/\s+/).filter(Boolean) : [], cwd: DATA.pydir, data: !!DATA.pydata };
 }
 function load(k, d) { try { const v = localStorage.getItem(KEY + k); return v === null ? d : v; } catch (e) { return d; } }
 function save(k, v) { try { localStorage.setItem(KEY + k, v); } catch (e) {} }
@@ -556,6 +556,12 @@ function parseTests(out, parser) {
     for (const line of out.split("\n")) {
       const f = line.match(/^\s+FAIL:?\s*(.*)$/); if (f) { pending.push(f[1].trim()); continue; }
       if (/^\s+SKIP:/.test(line)) { skip = true; continue; }
+      if (PY) {   // ЛР 2-11…2-15: «  ok   назва(…)» / «  FAIL назва: отримано …» — група = назва до «(» або «:»
+        const b = line.match(/^\s+(ok|FAIL)\s+(.+)$/);
+        if (b) { const name = b[2].split(/[(:]/)[0].trim(), ok = b[1] === "ok"; const old = groups.find((x) => x.name === name);
+          if (old) { old.ok = old.ok && ok; if (!ok) old.fails.push(b[2]); } else groups.push({ name, ok, skip: false, fails: ok ? [] : [b[2]], step: DATA.steps.find((s) => s.group === name) });
+          continue; }
+      }
       const g = line.match(/^(?![\s\-=])(.+?)(?::\s+|\s{2,})(ok\b.*|див\. FAIL.*|FAILED.*|не реалізовано.*)$/);
       if (!g) continue;
       const name = g[1].trim(), ok = /^ok\b/.test(g[2]) && !skip, sk = (skip || /не реалізовано/.test(g[2])) && !pending.length;
@@ -565,7 +571,7 @@ function parseTests(out, parser) {
       else groups.push({ name, ok, skip: sk, fails: pending, step: DATA.steps.find((s) => s.group === name) });
       pending = []; skip = false;
     }
-    groups.completed = PY ? /Усі тести пройдено|Є невдалі|TESTS (PASSED|FAILED)/.test(out) : /(ALL|SOME) TESTS (PASSED|FAILED)/.test(out);
+    groups.completed = PY ? /Усі тести пройдено|Є невдалі|TESTS (PASSED|FAILED)|УСЕ ГАРАЗД|ПОМИЛОК/.test(out) : /(ALL|SOME) TESTS (PASSED|FAILED)/.test(out);
     groups.allFails = (out.match(/^\s+FAIL:?\s*(.*)$/gm) || []).map((l) => l.replace(/^\s+FAIL:?\s*/, "").trim());
     return groups;
   }
@@ -597,7 +603,7 @@ async function runTests(target, quiet) {
   setBusy(true); if (!quiet) showTab("tests");
   const P = $("p-tests"); if (!quiet) P.innerHTML = `<p class="muted">Збираємо і запускаємо: ${esc(target.make)}…</p>`;
   const hash = codeHash(target.files);
-  const r = await run(PY ? pyJob(target.run, "") : [program(target, target.test), target.call], 120000);
+  const r = await run(PY ? pyJob(target.run, target.argv || "") : [program(target, target.test), target.call], 120000);
   setBusy(false);
   const groups = parseTests(r.out, target.parser);
   if (target.id === "test") for (const s of DATA.steps) if (!s.bench) { const g = groups.find((x) => x.step === s); stepState[s.fn] = g ? (g.skip ? "" : g.ok ? "ok" : "bad") : (r.status === "error" ? "" : stepState[s.fn] || ""); }
@@ -1229,7 +1235,7 @@ async function runBenchStep(st) {
 async function runCodeStep(st) {
   if (G.mini) G.mini.flush();
   const box = $("gres"); box.innerHTML = `<p class="muted">Збираємо і запускаємо тести…</p>`;
-  const res = await runTests(DATA.tests[0], true);
+  const res = await runTests(st.test && DATA.tests.find((t) => t.id === st.test) || DATA.tests[0], true);
   if (res.status !== "ok") { box.innerHTML = failCard(res._r, "Тест"); wireLinks(box); return; }
   if (st.fprefix && st.fprefix.length) {
     const mine = (res.allFails || []).filter((f) => st.fprefix.some((p) => f.startsWith(p)));

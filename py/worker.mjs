@@ -2,7 +2,7 @@
 // Pyodide (CPython 3.14 у WebAssembly, MPL-2.0) завантажується один раз; кожен запуск — новий каталог /lab
 // з файлами комплекту і файлами студента, `python3 <script> <argv>` через runpy. Протокол повідомлень — той самий,
 // що й у xcc/worker.mjs: {id, type: "out"|"err", t} під час роботи і {id, type: "done", status, msg} наприкінці.
-let py = null, loading = null;
+let py = null, loading = null, dataCache = null;
 async function boot(base) {
   if (py) return py;
   if (!loading) loading = (async () => {
@@ -38,6 +38,10 @@ self.onmessage = async (e) => {
   p.setStderr({ batched: (s) => post({ type: "err", t: s + "\n" }) });
   try {
     try { p.FS.lookupPath("/lab"); p.runPython("shutil.rmtree('/lab')"); } catch (x) {}
+    if (job.data) {   // дані комплекту (data/*.csv, лабіринти, звіти): один файл py/data.json, кешується браузером
+      if (!dataCache) dataCache = await (await fetch(base + "py/data.json")).json();
+      for (const [path, text] of Object.entries(dataCache)) { const full = "/lab/" + path; p.FS.mkdirTree(full.slice(0, full.lastIndexOf("/"))); p.FS.writeFile(full, text); }
+    }
     for (const [path, text] of Object.entries(job.files)) {
       const full = "/lab/" + path, dir = full.slice(0, full.lastIndexOf("/"));
       p.FS.mkdirTree(dir); p.FS.writeFile(full, text);
