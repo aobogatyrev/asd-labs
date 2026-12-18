@@ -163,7 +163,7 @@ h2.sec { font-size: 16px; margin: 8px 0 0; }
 @media (max-width: 960px) { .gcard { position: static; } }
 .gcard h2 { margin: 0; font-size: 21px; line-height: 1.25; }
 .badge { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 10px; background: var(--accent-soft); color: var(--accent); }
-.badge.home { background: var(--warn-soft); color: var(--warn); } .badge.report { background: var(--ok-soft); color: var(--ok); } .badge.extra, .badge.variant { background: var(--gutter); color: var(--muted); }
+.badge.home { background: var(--warn-soft); color: var(--warn); } .badge.report { background: var(--ok-soft); color: var(--ok); } .badge.extra, .badge.variant, .badge.opt { background: var(--gutter); color: var(--muted); }
 .gcard .body p { margin: 6px 0; } .gcard .body ul { margin: 4px 0; padding-left: 20px; } .gcard .body li { margin: 3px 0; }
 .gcard code { font-family: var(--mono); font-size: 12.5px; background: var(--gutter); padding: 0 4px; border-radius: 4px; }
 .gcheck { border-left: 3px solid var(--accent); padding: 2px 10px; font-size: 14px; }
@@ -978,9 +978,9 @@ var G = { cur: 0, on: false, mini: null };
 const R = () => DATA.route.steps;
 // Дистанційний режим: етапи «на занятті» відкриті без коду заняття; самостійність перевіряє захист (множник k).
 const REMOTE = true;
-const PART = { class: REMOTE ? "основна частина" : "в аудиторії", home: "удома", extra: "додатково", variant: "бонус", report: "здача" };
+const PART = { class: REMOTE ? "основна частина" : "в аудиторії", home: "удома", opt: "необов'язково", extra: "додатково", variant: "бонус", report: "здача" };
 const KIND = { pledge: "Правила", read: "Читання", quiz: "Запитання", code: "Код", bench: "Стенд", checkpoint: "Чекпоінт", extra: "Код", variant: "Варіант", report: "Звіт" };
-const GROUPS = [["class", REMOTE ? "Основна частина" : "Аудиторія"], ["home", "Удома"], ["extra", "Додатково"], ["report", "Здача"]];
+const GROUPS = [["class", REMOTE ? "Основна частина" : "Аудиторія"], ["home", "Удома"], ["opt", "Необов'язково"], ["extra", "Додатково"], ["report", "Здача"]];
 const grpOf = (st) => st.part === "variant" ? "extra" : st.part;
 const hhmm = (iso) => iso ? new Date(iso).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" }) : "";
 const fmtPts = (x) => (Math.round(x * 100) / 100).toLocaleString("uk-UA", { maximumFractionDigits: 2 });
